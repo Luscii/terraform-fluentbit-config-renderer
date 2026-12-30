@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Terraform module for rendering Fluent Bit configurations, following Luscii conventions. Built on the CloudPosse label module (v0.25.0) for naming/tagging. Modules are distributed via GitHub (`github.com/Luscii/terraform-{provider}-{name}`), NOT the Terraform Registry.
+Terraform module for rendering Fluent Bit configurations, following Luscii conventions. It creates no resources and does not use the CloudPosse label module. Modules are distributed via GitHub (`github.com/Luscii/terraform-{provider}-{name}`), NOT the Terraform Registry.
 
 ## Commands
 
@@ -20,6 +20,13 @@ terraform validate
 terraform test
 terraform test -verbose
 terraform test tests/specific-test.tftest.hcl
+
+# Test the rendered config in real Fluent Bit containers (needs Docker and jq)
+./scripts/test-runtime.sh
+./scripts/test-runtime.sh multiline-java
+
+# Check the examples
+./scripts/validate-examples.sh
 
 # Lint
 tflint --init && tflint
@@ -87,7 +94,7 @@ See `.specify/memory/constitution.md` for full details. Three principles govern 
 All code, comments, documentation, and commit messages MUST be in English.
 
 ## Active Technologies
-- HCL (Terraform >= 1.3), pure rendering module, no external dependencies (001-fluentbit-config-renderer)
+- HCL (Terraform >= 1.3.2), pure rendering module, no external dependencies (001-fluentbit-config-renderer)
 
 ## Recent Changes
-- 001-fluentbit-config-renderer: Added HCL (Terraform >= 1.3) pure rendering module
+- 001-fluentbit-config-renderer: Added HCL (Terraform >= 1.3.2) pure rendering module

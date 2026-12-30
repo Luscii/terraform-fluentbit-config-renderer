@@ -1,0 +1,3 @@
+{"time":"2026-01-15T08:59:58+0000","level":"info","msg":"hello"}
+{"time":"2026-01-15T08:59:59+0000","level":"debug","msg":"noise"}
+{"time":"2026-01-15T10:00:00+0100","level":"error","msg":"bad"}

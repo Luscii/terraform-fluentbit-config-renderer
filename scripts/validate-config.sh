@@ -2,6 +2,9 @@
 # Validate a Fluent Bit configuration file against the Fluent Bit binary via Docker.
 # Usage: ./scripts/validate-config.sh <config-file> [classic|yaml]
 #
+# This is a dry run: it checks syntax and property names, not whether logs are
+# processed as intended. Use scripts/test-runtime.sh for that.
+#
 # Exit codes:
 #   0 = valid configuration
 #   1 = invalid configuration or error
@@ -32,12 +35,12 @@ case "$FORMAT" in
 esac
 
 echo "Validating ${FORMAT} config: ${CONFIG_FILE}"
+RESULT=0
 docker run --rm \
   -v "${ABSOLUTE_PATH}:${MOUNT_PATH}:ro" \
-  fluent/fluent-bit:latest \
-  /fluent-bit/bin/fluent-bit -c "${MOUNT_PATH}" --dry-run
+  "${FLUENT_BIT_IMAGE:-fluent/fluent-bit:5.2.2}" \
+  /fluent-bit/bin/fluent-bit -c "${MOUNT_PATH}" --dry-run || RESULT=$?
 
-RESULT=$?
 if [[ $RESULT -eq 0 ]]; then
   echo "PASS: Configuration is valid."
 else

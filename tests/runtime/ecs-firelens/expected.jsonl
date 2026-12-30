@@ -1,0 +1,2 @@
+{"level":"info","message":"order placed","path":"/orders","ecs_cluster":"my-cluster"}
+{"level":"error","message":"payment failed","ecs_cluster":"my-cluster"}

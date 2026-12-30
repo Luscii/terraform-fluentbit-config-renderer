@@ -1,0 +1,4 @@
+{"datetime":"2026-01-15T08:59:58+00:00","level":"info","message":"order placed","path":"/orders"}
+{"datetime":"2026-01-15T08:59:59+00:00","level":"info","message":"ok","path":"/health"}
+debug: cache miss
+error: payment failed

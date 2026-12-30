@@ -1,0 +1,6 @@
+2026-12-30 10:00:00 ERROR boom
+java.lang.IllegalStateException: bad
+    at com.foo.Bar(Bar.java:1)
+Caused by: java.io.IOException: worse
+    at com.foo.Baz(Baz.java:2)
+2026-12-30 10:00:01 INFO next
