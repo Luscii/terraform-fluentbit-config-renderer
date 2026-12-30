@@ -220,7 +220,8 @@ conditions.
 - `parsers`: format `regex` requires `regex`.
 - `multiline_parsers`: type `regex` requires `rules`, the other types
   require `match_string` and take no rules. The first rule has state
-  `start_state`, and every `next_state` is the state of a rule.
+  `start_state` and no other, and every `next_state` is one state of a
+  rule. A later rule can have several states, separated by commas.
 - No value contains a line break (precondition on `classic_config`).
 
 ## Output Values

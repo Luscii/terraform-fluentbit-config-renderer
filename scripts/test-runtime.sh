@@ -12,7 +12,8 @@
 #   *.conf          optional: other files the case refers to, in /case
 #
 # Each case runs in classic and YAML format on every image. A case passes when
-# the emitted records equal expected.jsonl and Fluent Bit logs no error.
+# the emitted records equal expected.jsonl, and Fluent Bit logs no error and
+# keeps running.
 #
 # Outputs write independently of each other. To show which one received a
 # record, let each output add a field `output` with a processor; the records are
@@ -118,14 +119,13 @@ run_case() { # case format image result-file
     docker logs "$id" >"$log" 2>&1
     # Without expected records, watch for the full timeout: none may arrive.
     [ "$want" -eq 0 ] || [ "$(grep -c '^{' "$log" || true)" -lt "$want" ] || break
-    if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]; then
-      reason="Fluent Bit stopped"
-      break
-    fi
+    [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || break
     sleep 1
     waited=$((waited + 1))
   done
   sleep 2 # let records that should NOT be there arrive too
+  # Checked last: it can also stop after it emitted the expected records.
+  [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || reason="Fluent Bit stopped"
   docker logs "$id" >"$log" 2>&1
   docker rm -f "$id" >/dev/null
 

@@ -664,7 +664,8 @@ variable "multiline_parsers" {
     Rules define state transitions: state is the current state
     name (first rule must use "start_state"), regex is the match
     pattern between slashes ("/^\\s+at /"), and next_state is the
-    state of the rule that matches the lines that follow. Write the
+    state of the rule that matches the lines that follow. A later rule
+    can have several states: "cont1,cont2". Write the
     pattern as Fluent Bit should see it; the module does the quoting.
   EOT
 
@@ -688,16 +689,19 @@ variable "multiline_parsers" {
     condition = alltrue([
       for p in var.multiline_parsers : length(p.rules) == 0 ? true : p.rules[0].state == "start_state"
     ])
-    error_message = "The first rule of a multiline parser must have state \"start_state\"."
+    error_message = "The first rule of a multiline parser must have state \"start_state\", without other states: in a list, Fluent Bit doesn't recognize it and never joins lines."
   }
 
   validation {
     condition = alltrue(flatten([
       for p in var.multiline_parsers : [
-        for r in p.rules : contains([for s in p.rules : s.state], r.next_state)
+        for r in p.rules : contains(
+          flatten([for s in p.rules : [for name in split(",", s.state) : trimspace(name)]]),
+          r.next_state
+        )
       ]
     ]))
-    error_message = "Each next_state must be the state of a rule in the same multiline parser."
+    error_message = "Each next_state must be one state, of a rule in the same multiline parser."
   }
 
   validation {
