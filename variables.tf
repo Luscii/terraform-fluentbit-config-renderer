@@ -445,6 +445,8 @@ variable "outputs_" {
     destination (e.g., cloudwatch_logs, s3, stdout). The name
     attribute specifies the plugin. Use match or match_regex to
     select which records to send; match_regex wins when both are set.
+    Fluent Bit retries once and then drops the records; retry_limit
+    changes that to a number, no_limits or no_retries.
     Use extra_properties for plugin-specific settings (e.g., region,
     log_group_name); it is an ordered list, and a key may repeat.
     Routes in inputs refer to an output by its alias.
@@ -466,6 +468,13 @@ variable "outputs_" {
       for s in var.outputs_ : s.log_level == null ? true : contains(["off", "error", "warn", "info", "debug", "trace"], s.log_level)
     ])
     error_message = "log_level must be one of: off, error, warn, info, debug, trace."
+  }
+
+  validation {
+    condition = alltrue([
+      for s in var.outputs_ : s.retry_limit == null ? true : can(regex("^(0*[1-9][0-9]{0,8}|(?i:no_limits|no_retries|false|off)|\\$\\{[^{}]+\\})$", s.retry_limit))
+    ])
+    error_message = "retry_limit must be a whole number from 1, no_limits or no_retries. With a value it doesn't know, Fluent Bit drops the records after one retry."
   }
 
   validation {
