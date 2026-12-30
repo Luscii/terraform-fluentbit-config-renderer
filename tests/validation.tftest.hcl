@@ -786,3 +786,67 @@ run "parser_time_offset_name" {
 
   expect_failures = [var.parsers]
 }
+
+run "output_retry_limit_valid" {
+  command = plan
+
+  variables {
+    outputs_ = [
+      for limit in ["1", 10, "no_limits", "No_Limits", "no_retries", "false", "off", "$${RETRY_LIMIT}"] :
+      { name = "stdout", retry_limit = limit }
+    ]
+  }
+}
+
+# Fluent Bit warns once, and drops the records after one retry.
+run "output_retry_limit_unknown_word" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", retry_limit = "unlimited" }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "output_retry_limit_zero" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", retry_limit = 0 }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "output_retry_limit_negative" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", retry_limit = -1 }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+# Fluent Bit reads only the digits in front, without a message.
+run "output_retry_limit_fraction" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", retry_limit = 1.5 }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+# 2147483648 is too large for Fluent Bit, which then retries once.
+run "output_retry_limit_too_large" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", retry_limit = 2147483648 }]
+  }
+
+  expect_failures = [var.outputs_]
+}

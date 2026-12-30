@@ -217,6 +217,9 @@ conditions.
   In the other sections the YAML repeats the key.
 - `inputs`, `filters`, `outputs_`: `log_level` has the same allowed
   values as in `service`.
+- `outputs_`: `retry_limit` is a whole number from 1 (at most 9 digits),
+  `no_limits`, `no_retries`, `false` or `off` (both mean `no_limits`), or
+  one environment variable, such as `${RETRY_LIMIT}`.
 - `parsers`: format `regex` requires `regex`. Names are unique, not
   counting spaces around them. `time_offset` is like `+0200` or
   `+02:00`, or is `Z`.
