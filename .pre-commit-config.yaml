@@ -23,7 +23,7 @@ repos:
         args:
           - --args=--config-file __GIT_WORKING_DIR__/.checkov-config.yml
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.34.0
+    rev: 0.40.0
     hooks:
       - id: check-github-workflows
         args: ["--verbose"]
