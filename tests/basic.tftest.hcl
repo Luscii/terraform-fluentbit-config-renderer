@@ -40,8 +40,9 @@ run "canonical_sections_ordering" {
 
     multiline_parsers = [
       {
-        name = "multiline-java"
-        type = "regex"
+        name         = "continued"
+        type         = "endswith"
+        match_string = "\\"
       }
     ]
   }
@@ -92,9 +93,9 @@ run "canonical_sections_properties" {
       {
         name = "tail"
         tag  = "app.logs"
-        extra_properties = {
-          Path = "/var/log/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/*.log" },
+        ]
       }
     ]
   }
@@ -171,9 +172,9 @@ run "classic_format_input_output" {
       {
         name = "tail"
         tag  = "app.logs"
-        extra_properties = {
-          Path = "/var/log/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/*.log" },
+        ]
       }
     ]
 
@@ -228,14 +229,13 @@ run "yaml_format_service" {
     }
   }
 
-  # yamlencode() quotes keys
   assert {
-    condition     = strcontains(output.yaml_config, "\"service\":")
+    condition     = strcontains(output.yaml_config, "service:")
     error_message = "YAML config should contain service: mapping"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"Flush\":")
+    condition     = strcontains(output.yaml_config, "Flush:")
     error_message = "YAML config should contain Flush key"
   }
 }
@@ -259,19 +259,18 @@ run "yaml_format_pipeline" {
     ]
   }
 
-  # yamlencode() quotes keys
   assert {
-    condition     = strcontains(output.yaml_config, "\"pipeline\":")
+    condition     = strcontains(output.yaml_config, "pipeline:")
     error_message = "YAML config should contain pipeline: mapping"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"inputs\":")
+    condition     = strcontains(output.yaml_config, "inputs:")
     error_message = "YAML config should contain inputs: list"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"outputs\":")
+    condition     = strcontains(output.yaml_config, "outputs:")
     error_message = "YAML config should contain outputs: list"
   }
 }
@@ -325,7 +324,7 @@ run "yaml_omits_filters_when_empty" {
   }
 
   assert {
-    condition     = !strcontains(output.yaml_config, "\"filters\":")
+    condition     = !strcontains(output.yaml_config, "filters:")
     error_message = "YAML config should NOT contain filters: key when filters is empty"
   }
 }
@@ -348,13 +347,11 @@ run "classic_output_ordering" {
   }
 
   assert {
-    condition     = strcontains(output.classic_config, "cloudwatch_logs")
-    error_message = "First OUTPUT should contain cloudwatch_logs"
-  }
-
-  assert {
-    condition     = strcontains(output.classic_config, "s3")
-    error_message = "Second OUTPUT should contain s3"
+    condition = (
+      index(split("\n", output.classic_config), "    Name  cloudwatch_logs") <
+      index(split("\n", output.classic_config), "    Name  s3")
+    )
+    error_message = "OUTPUT sections should keep their input order, got: ${output.classic_config}"
   }
 }
 
@@ -367,12 +364,11 @@ run "extra_properties_rendering" {
       {
         name = "tail"
         tag  = "app.logs"
-        extra_properties = {
-          Path          = "/var/log/containers/*.log"
-          Parser        = "docker"
-          DB            = "/var/log/flb.db"
-          Mem_Buf_Limit = "5MB"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/containers/*.log" },
+          { key = "Parser", value = "docker" },
+          { key = "DB", value = "/var/log/flb.db" },
+        ]
       }
     ]
   }
@@ -392,8 +388,4 @@ run "extra_properties_rendering" {
     error_message = "Classic config should render extra_properties Parser"
   }
 
-  assert {
-    condition     = strcontains(output.classic_config, "Mem_Buf_Limit")
-    error_message = "Classic config should render extra_properties Mem_Buf_Limit"
-  }
 }

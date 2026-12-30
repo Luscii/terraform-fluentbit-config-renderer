@@ -20,6 +20,12 @@
   settings. This follows Constitution Principle V (Self-Documenting
   Variables).
 
+### Session 2026-12-30
+
+- Q: Can a plugin-specific key repeat, and does order matter? → A: Yes
+  to both (e.g. `Add` and `Rename` in modify). `extra_properties` is an
+  ordered list of key-value objects instead of a map.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Render a Basic Fluent Bit Configuration (Priority: P1)
@@ -127,7 +133,10 @@ asserting each section renders correctly and independently.
   only.
 - What happens when a property value contains special characters
   (regex patterns, file paths with spaces)? The module MUST render
-  the value exactly as provided, without escaping or quoting.
+  the value as provided, except for the fields of a multiline rule:
+  classic format needs those in double quotes, so the module quotes
+  them and escapes quotes inside. YAML values are quoted strings.
+  A line break in a value is rejected.
 - What happens when duplicate keys exist within a section (valid in
   Fluent Bit, e.g., multiple `rule` entries in MULTILINE_PARSER)?
   The module MUST render each entry on its own line.
@@ -143,7 +152,7 @@ asserting each section renders correctly and independently.
   FILTER, OUTPUT, PARSER, MULTILINE_PARSER). Variables MUST use
   typed objects with named attributes for common engine-level
   properties (e.g., name, tag, match, log_level) and an
-  `extra_properties` map for plugin-specific settings.
+  `extra_properties` list for plugin-specific settings.
 - **FR-002**: Module MUST render output in Fluent Bit classic
   INI-style format: section headers in `[BRACKETS]`, properties
   indented with 4 spaces, key-value pairs separated by spaces.
@@ -182,13 +191,16 @@ asserting each section renders correctly and independently.
   objects with named attributes for common Fluent Bit engine
   properties. Enum-like fields (log_level, parser format,
   multiline parser type) MUST have validation blocks. An
-  `extra_properties` map(string) MUST be available on every
+  `extra_properties` list of key-value objects MUST be available on every
   section variable for plugin-specific settings not covered by
   typed attributes.
 - **FR-011**: Rendered configuration outputs (both classic and YAML)
   MUST be validated against the Fluent Bit binary's built-in
   validation mode to confirm syntactic correctness. Validation MUST
-  run via Docker (`fluent/fluent-bit:latest --dry-run`) and SHOULD
+  run via Docker with pinned image versions, by starting Fluent Bit
+  and comparing the records it emits with the expected ones
+  (`scripts/test-runtime.sh`); `--dry-run` alone is not enough,
+  because Fluent Bit 4.x accepts broken parsers there. It SHOULD
   be integrated into the Terraform test suite where feasible. Where
   test integration is not practical, it MUST be integrated into the
   CI/CD pipeline as a mandatory gate. An invalid rendered
@@ -241,5 +253,5 @@ asserting each section renders correctly and independently.
   sections of mixed types without rendering errors or ordering
   issues.
 - **SC-005**: Both classic and YAML rendered outputs pass the Fluent
-  Bit binary's built-in configuration validation (`--dry-run`) via
+  Bit runtime tests (`scripts/test-runtime.sh`) via
   Docker, confirming syntactic correctness beyond static analysis.

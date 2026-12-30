@@ -11,6 +11,7 @@ ordered list of properties.
 |------------|-------------------------|------------------------------------|
 | type       | string (enum)           | SERVICE, INPUT, FILTER, OUTPUT, PARSER, MULTILINE_PARSER |
 | properties | list(tuple(string, string)) | Ordered key-value tuples. Duplicate keys allowed. |
+| rules      | list(object)            | MULTILINE_PARSER only. Classic writes quoted `rule` lines, YAML a `rules` list. |
 
 ### Configuration (canonical local)
 
@@ -38,13 +39,15 @@ classic and YAML formats are rendered.
 
 Each section type is accepted as a separate Terraform variable
 using **typed objects** with named attributes for common
-engine-level properties, plus an `extra_properties` map for
+engine-level properties, plus an ordered `extra_properties` list for
 plugin-specific settings (Constitution Principle V).
 
 ### Hybrid Typed Model
 
 Common Fluent Bit engine properties are typed as named attributes.
-Plugin-specific properties use `extra_properties = map(string)`.
+Plugin-specific properties use `extra_properties`, a list of
+`{ key, value }` objects: some plugins apply properties in order, and
+a key may repeat.
 
 ```hcl
 # Example: inputs variable with typed common properties
@@ -58,7 +61,10 @@ variable "inputs" {
     storage_type     = optional(string)     # memory or filesystem
     routable         = optional(bool)       # Whether records are routable
     threaded         = optional(bool)       # Run in own thread
-    extra_properties = optional(map(string), {})  # Plugin-specific
+    extra_properties = optional(list(object({     # Plugin-specific, ordered
+      key   = string
+      value = string
+    })), [])
   }))
   default = []
 }

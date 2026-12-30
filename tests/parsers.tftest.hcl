@@ -55,12 +55,12 @@ run "parser_yaml_rendering" {
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"parsers\":")
+    condition     = strcontains(output.yaml_config, "parsers:")
     error_message = "YAML config should contain parsers: key"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"Name\": \"docker\"")
+    condition     = strcontains(output.yaml_config, "Name: \"docker\"")
     error_message = "YAML config should contain parser Name"
   }
 }
@@ -102,12 +102,12 @@ run "multiline_parser_classic_rendering" {
 
   # Both rule entries should be present (duplicate keys)
   assert {
-    condition     = strcontains(output.classic_parsers_config, "    rule start_state")
+    condition     = strcontains(output.classic_parsers_config, "    rule \"start_state\" \"/^\\d{4}/\" \"cont\"")
     error_message = "Classic parsers config should contain first rule entry"
   }
 
   assert {
-    condition     = strcontains(output.classic_parsers_config, "    rule cont")
+    condition     = strcontains(output.classic_parsers_config, "    rule \"cont\" \"/^\\s/\" \"cont\"")
     error_message = "Classic parsers config should contain second rule entry"
   }
 }
@@ -118,19 +118,20 @@ run "multiline_parser_yaml_rendering" {
   variables {
     multiline_parsers = [
       {
-        name = "multiline-java"
-        type = "regex"
+        name         = "multiline-java"
+        type         = "endswith"
+        match_string = "\\"
       }
     ]
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"multiline_parsers\":")
+    condition     = strcontains(output.yaml_config, "multiline_parsers:")
     error_message = "YAML config should contain multiline_parsers: key"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"name\": \"multiline-java\"")
+    condition     = strcontains(output.yaml_config, "Name: \"multiline-java\"")
     error_message = "YAML config should contain multiline parser name"
   }
 }

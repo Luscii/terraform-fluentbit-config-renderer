@@ -18,7 +18,10 @@ variable "service" {
     http_port    = optional(number, 2020)
     parsers_file = optional(string)
     storage_path = optional(string)
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = null
   description = <<-EOT
@@ -51,7 +54,10 @@ variable "inputs" {
     storage_type     = optional(string)
     routable         = optional(bool)
     threaded         = optional(bool)
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = []
   description = <<-EOT
@@ -73,7 +79,10 @@ variable "filters" {
     match_regex      = optional(string)
     alias            = optional(string)
     log_level        = optional(string)
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = []
   description = <<-EOT
@@ -101,7 +110,10 @@ variable "outputs_" {
     log_level        = optional(string)
     retry_limit      = optional(string)
     workers          = optional(number)
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = []
   description = <<-EOT
@@ -127,7 +139,10 @@ variable "parsers" {
     time_keep   = optional(bool)
     time_offset = optional(string)
     types       = optional(string)
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = []
   description = <<-EOT
@@ -155,6 +170,7 @@ variable "multiline_parsers" {
   type = list(object({
     name          = string
     type          = string
+    match_string  = optional(string)
     parser        = optional(string)
     key_content   = optional(string)
     flush_timeout = optional(string)
@@ -163,7 +179,10 @@ variable "multiline_parsers" {
       regex      = string
       next_state = string
     })), [])
-    extra_properties = optional(map(string), {})
+    extra_properties = optional(list(object({
+      key   = string
+      value = string
+    })), [])
   }))
   default     = []
   description = <<-EOT
@@ -185,6 +204,25 @@ variable "multiline_parsers" {
 }
 ```
 
+## Validation Rules
+
+The code blocks above leave these out; `variables.tf` has the exact
+conditions.
+
+- `extra_properties` (every section): keys consist of letters, digits,
+  `_`, `.` and `-`; values are not empty; a key that has its own
+  attribute is rejected (except `parsers_file`, which may repeat).
+- `extra_properties` of `inputs`, `filters` and `outputs_`: entries with
+  the same key follow each other, because YAML renders them as one list.
+  In the other sections the YAML repeats the key.
+- `inputs`, `filters`, `outputs_`: `log_level` has the same allowed
+  values as in `service`.
+- `parsers`: format `regex` requires `regex`.
+- `multiline_parsers`: type `regex` requires `rules`, the other types
+  require `match_string` and take no rules. The first rule has state
+  `start_state`, and every `next_state` is the state of a rule.
+- No value contains a line break (precondition on `classic_config`).
+
 ## Output Values
 
 ### classic_config
@@ -192,9 +230,14 @@ variable "multiline_parsers" {
 ```hcl
 output "classic_config" {
   value       = local.classic_config
-  description = "Rendered Fluent Bit configuration in classic INI-style format."
+  description = "Rendered Fluent Bit main configuration in classic INI-style format (SERVICE, INPUT, FILTER, OUTPUT sections)."
 }
 ```
+
+### classic_parsers_config
+
+PARSER and MULTILINE_PARSER sections. Classic format only allows them in
+a separate file, loaded with `Parsers_File` or `-R`.
 
 ### yaml_config
 

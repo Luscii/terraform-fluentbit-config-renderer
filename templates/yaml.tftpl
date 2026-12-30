@@ -1,0 +1,29 @@
+%{ if length(service) > 0 ~}
+service:
+%{ for line in service ~}
+${"  "}${line}
+%{ endfor ~}
+%{ endif ~}
+%{ for name, items in definitions ~}
+%{ if length(items) > 0 ~}
+${name}:
+%{ for lines in items ~}
+%{ for i, line in lines ~}
+${i == 0 ? "  - " : "    "}${line}
+%{ endfor ~}
+%{ endfor ~}
+%{ endif ~}
+%{ endfor ~}
+%{ if length(flatten(values(pipeline))) > 0 ~}
+pipeline:
+%{ for name in ["inputs", "filters", "outputs"] ~}
+%{ if length(pipeline[name]) > 0 ~}
+${"  "}${name}:
+%{ for lines in pipeline[name] ~}
+%{ for i, line in lines ~}
+${i == 0 ? "    - " : "      "}${line}
+%{ endfor ~}
+%{ endfor ~}
+%{ endif ~}
+%{ endfor ~}
+%{ endif ~}

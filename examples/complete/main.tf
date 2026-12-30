@@ -10,9 +10,10 @@ module "example" {
     {
       name = "tail"
       tag  = "app.logs"
-      extra_properties = {
-        Path = "/var/log/*.log"
-      }
+      extra_properties = [
+        { key = "Path", value = "/var/log/*.log" },
+        { key = "multiline.parser", value = "multiline-java" },
+      ]
     }
   ]
 
@@ -20,9 +21,11 @@ module "example" {
     {
       name  = "grep"
       match = "*"
-      extra_properties = {
-        Regex = "log ERROR"
-      }
+      extra_properties = [
+        # A key may repeat; the entries keep this order.
+        { key = "Exclude", value = "log /health" },
+        { key = "Exclude", value = "log DEBUG" },
+      ]
     }
   ]
 
@@ -30,10 +33,10 @@ module "example" {
     {
       name  = "cloudwatch_logs"
       match = "app.*"
-      extra_properties = {
-        region         = "eu-west-1"
-        log_group_name = "/ecs/my-app"
-      }
+      extra_properties = [
+        { key = "region", value = "eu-west-1" },
+        { key = "log_group_name", value = "/ecs/my-app" },
+      ]
     }
   ]
 
@@ -52,12 +55,12 @@ module "example" {
       rules = [
         {
           state      = "start_state"
-          regex      = "/^\\d{4}-\\d{2}-\\d{2}/"
+          regex      = "/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} /"
           next_state = "cont"
         },
         {
           state      = "cont"
-          regex      = "/^\\s/"
+          regex      = "/^(\\s+at |Caused by: |[\\w.]+(Exception|Error))/"
           next_state = "cont"
         }
       ]

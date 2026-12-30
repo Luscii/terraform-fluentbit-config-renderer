@@ -9,16 +9,16 @@ run "multi_source_routing_classic" {
       {
         name = "tail"
         tag  = "app.frontend"
-        extra_properties = {
-          Path = "/var/log/frontend/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/frontend/*.log" },
+        ]
       },
       {
         name = "tail"
         tag  = "app.backend"
-        extra_properties = {
-          Path = "/var/log/backend/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/backend/*.log" },
+        ]
       }
     ]
 
@@ -26,9 +26,9 @@ run "multi_source_routing_classic" {
       {
         name  = "grep"
         match = "*"
-        extra_properties = {
-          Regex = "log ERROR"
-        }
+        extra_properties = [
+          { key = "Regex", value = "log ERROR" },
+        ]
       }
     ]
 
@@ -36,18 +36,18 @@ run "multi_source_routing_classic" {
       {
         name  = "cloudwatch_logs"
         match = "app.frontend"
-        extra_properties = {
-          region         = "eu-west-1"
-          log_group_name = "/ecs/frontend"
-        }
+        extra_properties = [
+          { key = "region", value = "eu-west-1" },
+          { key = "log_group_name", value = "/ecs/frontend" },
+        ]
       },
       {
         name  = "cloudwatch_logs"
         match = "app.backend"
-        extra_properties = {
-          region         = "eu-west-1"
-          log_group_name = "/ecs/backend"
-        }
+        extra_properties = [
+          { key = "region", value = "eu-west-1" },
+          { key = "log_group_name", value = "/ecs/backend" },
+        ]
       }
     ]
   }
@@ -132,16 +132,16 @@ run "multi_source_routing_yaml" {
       {
         name = "tail"
         tag  = "app.frontend"
-        extra_properties = {
-          Path = "/var/log/frontend/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/frontend/*.log" },
+        ]
       },
       {
         name = "tail"
         tag  = "app.backend"
-        extra_properties = {
-          Path = "/var/log/backend/*.log"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/backend/*.log" },
+        ]
       }
     ]
 
@@ -149,9 +149,9 @@ run "multi_source_routing_yaml" {
       {
         name  = "grep"
         match = "*"
-        extra_properties = {
-          Regex = "log ERROR"
-        }
+        extra_properties = [
+          { key = "Regex", value = "log ERROR" },
+        ]
       }
     ]
 
@@ -159,40 +159,40 @@ run "multi_source_routing_yaml" {
       {
         name  = "cloudwatch_logs"
         match = "app.frontend"
-        extra_properties = {
-          region         = "eu-west-1"
-          log_group_name = "/ecs/frontend"
-        }
+        extra_properties = [
+          { key = "region", value = "eu-west-1" },
+          { key = "log_group_name", value = "/ecs/frontend" },
+        ]
       },
       {
         name  = "cloudwatch_logs"
         match = "app.backend"
-        extra_properties = {
-          region         = "eu-west-1"
-          log_group_name = "/ecs/backend"
-        }
+        extra_properties = [
+          { key = "region", value = "eu-west-1" },
+          { key = "log_group_name", value = "/ecs/backend" },
+        ]
       }
     ]
   }
 
   # YAML pipeline structure
   assert {
-    condition     = strcontains(output.yaml_config, "\"pipeline\":")
+    condition     = strcontains(output.yaml_config, "pipeline:")
     error_message = "YAML config should contain pipeline: mapping"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"inputs\":")
+    condition     = strcontains(output.yaml_config, "inputs:")
     error_message = "YAML config should contain inputs: list"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"filters\":")
+    condition     = strcontains(output.yaml_config, "filters:")
     error_message = "YAML config should contain filters: list"
   }
 
   assert {
-    condition     = strcontains(output.yaml_config, "\"outputs\":")
+    condition     = strcontains(output.yaml_config, "outputs:")
     error_message = "YAML config should contain outputs: list"
   }
 

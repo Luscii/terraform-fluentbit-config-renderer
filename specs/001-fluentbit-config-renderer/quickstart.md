@@ -7,25 +7,23 @@ module "fluentbit_config" {
   source = "github.com/Luscii/terraform-fluentbit-config-renderer"
 
   service = {
-    flush     = "5"
-    log_level = "info"
-    extra_properties = {
-      HTTP_Server = "On"
-      HTTP_Listen = "0.0.0.0"
-      HTTP_Port   = "2020"
-    }
+    flush       = "5"
+    log_level   = "info"
+    http_server = "On"
+    http_listen = "0.0.0.0"
+    http_port   = 2020
   }
 
   inputs = [
     {
-      name = "tail"
-      tag  = "app.logs"
-      extra_properties = {
-        Path          = "/var/log/containers/*.log"
-        Parser        = "docker"
-        DB            = "/var/log/flb.db"
-        Mem_Buf_Limit = "5MB"
-      }
+      name          = "tail"
+      tag           = "app.logs"
+      mem_buf_limit = "5MB"
+      extra_properties = [
+        { key = "Path", value = "/var/log/containers/*.log" },
+        { key = "Parser", value = "docker" },
+        { key = "DB", value = "/var/log/flb.db" },
+      ]
     }
   ]
 
@@ -33,12 +31,12 @@ module "fluentbit_config" {
     {
       name  = "cloudwatch_logs"
       match = "app.*"
-      extra_properties = {
-        region            = "eu-west-1"
-        log_group_name    = "/ecs/my-app"
-        log_stream_prefix = "container/"
-        auto_create_group = "true"
-      }
+      extra_properties = [
+        { key = "region", value = "eu-west-1" },
+        { key = "log_group_name", value = "/ecs/my-app" },
+        { key = "log_stream_prefix", value = "container/" },
+        { key = "auto_create_group", value = "true" },
+      ]
     }
   ]
 }
@@ -62,19 +60,19 @@ output "yaml_config" {
 
 ```ini
 [SERVICE]
-    Flush         5
-    Log_Level     info
-    HTTP_Server   On
-    HTTP_Listen   0.0.0.0
-    HTTP_Port     2020
+    Flush       5
+    Log_Level   info
+    HTTP_Server On
+    HTTP_Listen 0.0.0.0
+    HTTP_Port   2020
 
 [INPUT]
     Name          tail
     Tag           app.logs
+    Mem_Buf_Limit 5MB
     Path          /var/log/containers/*.log
     Parser        docker
     DB            /var/log/flb.db
-    Mem_Buf_Limit 5MB
 
 [OUTPUT]
     Name              cloudwatch_logs
@@ -89,28 +87,26 @@ output "yaml_config" {
 
 ```yaml
 service:
-    Flush: "5"
-    Log_Level: info
-    HTTP_Server: "On"
-    HTTP_Listen: 0.0.0.0
-    HTTP_Port: "2020"
-
+  Flush: "5"
+  Log_Level: "info"
+  HTTP_Server: "On"
+  HTTP_Listen: "0.0.0.0"
+  HTTP_Port: "2020"
 pipeline:
-    inputs:
-        - Name: tail
-          Tag: app.logs
-          Path: /var/log/containers/*.log
-          Parser: docker
-          DB: /var/log/flb.db
-          Mem_Buf_Limit: 5MB
-
-    outputs:
-        - Name: cloudwatch_logs
-          Match: app.*
-          region: eu-west-1
-          log_group_name: /ecs/my-app
-          log_stream_prefix: container/
-          auto_create_group: "true"
+  inputs:
+    - Name: "tail"
+      Tag: "app.logs"
+      Mem_Buf_Limit: "5MB"
+      Path: "/var/log/containers/*.log"
+      Parser: "docker"
+      DB: "/var/log/flb.db"
+  outputs:
+    - Name: "cloudwatch_logs"
+      Match: "app.*"
+      region: "eu-west-1"
+      log_group_name: "/ecs/my-app"
+      log_stream_prefix: "container/"
+      auto_create_group: "true"
 ```
 
 ## With Parsers (Separate File)
@@ -151,7 +147,7 @@ module "fluentbit_config" {
       rules = [
         {
           state      = "start_state"
-          regex      = "/^\\d{4}-\\d{2}-\\d{2}/"
+          regex      = "/^\\d{4}-\\d{2}-\\d{2} /"
           next_state = "cont"
         },
         {

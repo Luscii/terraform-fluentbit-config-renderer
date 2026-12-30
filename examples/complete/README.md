@@ -1,28 +1,18 @@
-# Complete Example
+# Complete example
 
-Full-featured configuration demonstrating all major features and optional parameters.
-
-## Purpose
-
-Provides a production-ready example with common features enabled.
-
-## What This Example Demonstrates
-
-- All important optional features
-- Integration with CloudPosse label module
-- Proper output usage
-- Production best practices
-
-## Usage
+Uses every section type: service, input, filter, output, parser and multiline parser. The filter repeats a key, and the multiline parser joins Java stack traces into one record.
 
 ```bash
 terraform init
-terraform plan
 terraform apply
+terraform output -raw classic_config > fluent-bit.conf
+terraform output -raw classic_parsers_config > parsers.conf
+terraform output -raw yaml_config > fluent-bit.yaml
 ```
 
-## Cleanup
+Start Fluent Bit with either format:
 
-```bash
-terraform destroy
-```
+- classic: `fluent-bit -R parsers.conf -c fluent-bit.conf`
+- YAML: `fluent-bit -c fluent-bit.yaml`
+
+Applying it creates no resources. Running Fluent Bit with it writes to CloudWatch Logs, so that needs AWS credentials.

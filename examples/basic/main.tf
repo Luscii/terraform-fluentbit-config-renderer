@@ -5,9 +5,9 @@ module "example" {
     {
       name = "tail"
       tag  = "app.logs"
-      extra_properties = {
-        Path = "/var/log/*.log"
-      }
+      extra_properties = [
+        { key = "Path", value = "/var/log/*.log" },
+      ]
     }
   ]
 

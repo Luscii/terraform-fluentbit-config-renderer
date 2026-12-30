@@ -73,14 +73,15 @@ run "multiline_parser_type_valid" {
   variables {
     multiline_parsers = [
       {
-        name = "my-ml-parser"
-        type = "regex"
+        name         = "my-ml-parser"
+        type         = "eq"
+        match_string = "END"
       }
     ]
   }
 
   assert {
-    condition     = strcontains(output.classic_parsers_config, "regex")
+    condition     = strcontains(output.classic_parsers_config, "match_string END")
     error_message = "Valid multiline parser type should render"
   }
 }
@@ -125,10 +126,10 @@ run "extra_properties_passthrough" {
     inputs = [
       {
         name = "tail"
-        extra_properties = {
-          Path  = "/var/log/containers/*.log"
-          Regex = "^(?<time>[^ ]+) (?<log>.*)$"
-        }
+        extra_properties = [
+          { key = "Path", value = "/var/log/containers/*.log" },
+          { key = "Regex", value = "^(?<time>[^ ]+) (?<log>.*)$" },
+        ]
       }
     ]
   }
@@ -184,4 +185,334 @@ run "null_service_no_section" {
     condition     = !strcontains(output.classic_config, "[SERVICE]")
     error_message = "Null service should not produce SERVICE section"
   }
+}
+
+# Mistakes that Fluent Bit only reports when the container starts
+
+run "regex_parser_without_regex" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "regex" }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "input_log_level_invalid" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", log_level = "verbose" }]
+  }
+
+  expect_failures = [var.inputs]
+}
+
+run "filter_log_level_invalid" {
+  command = plan
+
+  variables {
+    filters = [{ name = "grep", log_level = "verbose" }]
+  }
+
+  expect_failures = [var.filters]
+}
+
+run "output_log_level_invalid" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", log_level = "verbose" }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "multiline_regex_without_rules" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "regex" }]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_endswith_without_match_string" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "endswith" }]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_first_rule_not_start_state" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name  = "m"
+        type  = "regex"
+        rules = [{ state = "cont", regex = "/^x/", next_state = "cont" }]
+      }
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_unknown_next_state" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name  = "m"
+        type  = "regex"
+        rules = [{ state = "start_state", regex = "/^x/", next_state = "cont" }]
+      }
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "inputs_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "Name", value = "x" }] }]
+  }
+
+  expect_failures = [var.inputs]
+}
+
+run "inputs_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "two words", value = "x" }] }]
+  }
+
+  expect_failures = [var.inputs]
+}
+
+run "inputs_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "k", value = " " }] }]
+  }
+
+  expect_failures = [var.inputs]
+}
+
+run "inputs_extra_property_repeats_not_adjacent" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "a", value = "1" }, { key = "b", value = "1" }, { key = "A", value = "2" }] }]
+  }
+
+  expect_failures = [var.inputs]
+}
+
+run "filters_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    filters = [{ name = "grep", extra_properties = [{ key = "Name", value = "x" }] }]
+  }
+
+  expect_failures = [var.filters]
+}
+
+run "filters_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    filters = [{ name = "grep", extra_properties = [{ key = "two words", value = "x" }] }]
+  }
+
+  expect_failures = [var.filters]
+}
+
+run "filters_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    filters = [{ name = "grep", extra_properties = [{ key = "k", value = " " }] }]
+  }
+
+  expect_failures = [var.filters]
+}
+
+run "filters_extra_property_repeats_not_adjacent" {
+  command = plan
+
+  variables {
+    filters = [{ name = "grep", extra_properties = [{ key = "a", value = "1" }, { key = "b", value = "1" }, { key = "A", value = "2" }] }]
+  }
+
+  expect_failures = [var.filters]
+}
+
+run "outputs_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", extra_properties = [{ key = "Name", value = "x" }] }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "outputs_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", extra_properties = [{ key = "two words", value = "x" }] }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "outputs_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", extra_properties = [{ key = "k", value = " " }] }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "outputs_extra_property_repeats_not_adjacent" {
+  command = plan
+
+  variables {
+    outputs_ = [{ name = "stdout", extra_properties = [{ key = "a", value = "1" }, { key = "b", value = "1" }, { key = "A", value = "2" }] }]
+  }
+
+  expect_failures = [var.outputs_]
+}
+
+run "parsers_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json", extra_properties = [{ key = "Regex", value = "x" }] }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "parsers_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json", extra_properties = [{ key = "two words", value = "x" }] }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "parsers_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json", extra_properties = [{ key = "k", value = " " }] }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "multiline_parsers_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "eq", match_string = "x", extra_properties = [{ key = "Rule", value = "x" }] }]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_parsers_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "eq", match_string = "x", extra_properties = [{ key = "two words", value = "x" }] }]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_parsers_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "eq", match_string = "x", extra_properties = [{ key = "k", value = " " }] }]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "service_extra_property_shadows_attribute" {
+  command = plan
+
+  variables {
+    service = { extra_properties = [{ key = "log_level", value = "x" }] }
+  }
+
+  expect_failures = [var.service]
+}
+
+run "service_extra_property_invalid_key" {
+  command = plan
+
+  variables {
+    service = { extra_properties = [{ key = "two words", value = "x" }] }
+  }
+
+  expect_failures = [var.service]
+}
+
+run "service_extra_property_empty_value" {
+  command = plan
+
+  variables {
+    service = { extra_properties = [{ key = "k", value = " " }] }
+  }
+
+  expect_failures = [var.service]
+}
+
+run "line_break_in_value" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "Dummy", value = "{}\n[OUTPUT]" }] }]
+  }
+
+  expect_failures = [output.classic_config]
+}
+
+run "line_break_in_rule" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name  = "m"
+        type  = "regex"
+        rules = [{ state = "start_state", regex = "/a\nb/", next_state = "start_state" }]
+      }
+    ]
+  }
+
+  expect_failures = [output.classic_config]
 }
