@@ -50,7 +50,7 @@ routes = optional(list(object({
 | A route with both or neither of `condition` and `default` | FR-007 | `inputs` |
 | Not exactly one default route | FR-007 | `inputs` |
 | Alias that no output, or more than one output, has | FR-006 | `yaml_config` |
-| Alias that is the plugin name of another output | FR-006 | `yaml_config` |
+| Alias that is the plugin name of another output, or the name Fluent Bit generates for it (`stdout.0`) | FR-006 | `yaml_config` |
 | Output that no route names, when every input has routes | FR-008 | `yaml_config` |
 | Routes with exactly one input and one output | FR-009 | `yaml_config` |
 

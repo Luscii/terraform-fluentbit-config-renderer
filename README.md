@@ -156,7 +156,7 @@ See [examples/routing](./examples/routing/).
 - multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
 - an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
 - a line break in a value, except in a processor
-- a route to an alias that doesn't exist or isn't unique, an output in two routes of one input, and an output that no route uses
+- a route to an alias that doesn't exist, isn't unique, or is also a name that Fluent Bit uses for another output, an output in two routes of one input, and an output that no route uses
 - a missing default route
 - a condition with an unknown `op`, a field without `$`, or a `${VAR}`, which Fluent Bit doesn't replace there
 

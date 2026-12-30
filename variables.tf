@@ -146,10 +146,10 @@ variable "inputs" {
     condition = alltrue([
       for s in var.inputs : length(setintersection(
         [for p in s.extra_properties : lower(p.key)],
-        ["name", "tag", "alias", "log_level", "mem_buf_limit", "storage.type", "routable", "threaded"]
+        ["name", "tag", "alias", "log_level", "mem_buf_limit", "storage.type", "routable", "threaded", "processors", "routes"]
       )) == 0
     ])
-    error_message = "extra_properties must not repeat a setting that has its own attribute: name, tag, alias, log_level, mem_buf_limit, storage_type, routable, threaded."
+    error_message = "extra_properties must not repeat a setting that has its own attribute: name, tag, alias, log_level, mem_buf_limit, storage_type, routable, threaded, processors, routes."
   }
 
   validation {
@@ -444,10 +444,10 @@ variable "outputs_" {
     condition = alltrue([
       for s in var.outputs_ : length(setintersection(
         [for p in s.extra_properties : lower(p.key)],
-        ["name", "match", "match_regex", "alias", "log_level", "retry_limit", "workers"]
+        ["name", "match", "match_regex", "alias", "log_level", "retry_limit", "workers", "processors"]
       )) == 0
     ])
-    error_message = "extra_properties must not repeat a setting that has its own attribute: name, match, match_regex, alias, log_level, retry_limit, workers."
+    error_message = "extra_properties must not repeat a setting that has its own attribute: name, match, match_regex, alias, log_level, retry_limit, workers, processors."
   }
 
   validation {

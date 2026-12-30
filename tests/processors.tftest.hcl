@@ -452,3 +452,27 @@ run "output_processor_condition_unknown_combination" {
   }
   expect_failures = [var.outputs_]
 }
+
+run "input_extra_property_processors" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "processors", value = "x" }] }]
+  }
+  expect_failures = [var.inputs]
+}
+
+run "input_extra_property_routes" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", extra_properties = [{ key = "Routes", value = "x" }] }]
+  }
+  expect_failures = [var.inputs]
+}
+
+run "output_extra_property_processors" {
+  command = plan
+  variables {
+    outputs_ = [{ name = "stdout", extra_properties = [{ key = "processors", value = "x" }] }]
+  }
+  expect_failures = [var.outputs_]
+}

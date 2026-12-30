@@ -37,13 +37,15 @@ output "yaml_config" {
     ]))}."
   }
 
+  # Fluent Bit also finds an output by its plugin name, and by the name it
+  # generates: <plugin>.<index>, counted over all outputs.
   precondition {
     condition = !anytrue(flatten([
       for alias in flatten(flatten(var.inputs[*].routes)[*].outputs) : [
-        for o in var.outputs_ : lower(o.name) == alias && o.alias != alias
+        for i, o in var.outputs_ : contains([lower(o.name), "${lower(o.name)}.${i}"], alias) && o.alias != alias
       ]
     ]))
-    error_message = "A route names an alias that is also the plugin name of another output, and Fluent Bit may send the records there. Give the output an alias that is not a plugin name."
+    error_message = "A route names an alias that is also the plugin name of another output, or the name that Fluent Bit generates for it (such as stdout.0), and Fluent Bit may send the records there. Give the output an alias that is neither."
   }
 
   precondition {

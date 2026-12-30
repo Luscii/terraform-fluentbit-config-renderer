@@ -520,6 +520,71 @@ run "route_to_alias_that_is_its_own_plugin" {
   }
 }
 
+# Fluent Bit names every output <plugin>.<index>, counted over all outputs.
+run "route_to_alias_that_is_a_generated_name" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "eq", value = "error" }] }, outputs = ["stdout.0"] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+    outputs_ = [
+      { name = "stdout", alias = "archive" },
+      { name = "stdout", alias = "stdout.0" },
+    ]
+  }
+  expect_failures = [output.yaml_config]
+}
+
+# Here Fluent Bit sends the records to both outputs.
+run "route_to_alias_that_is_a_later_generated_name" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "eq", value = "error" }] }, outputs = ["stdout.1"] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+    outputs_ = [
+      { name = "http", alias = "stdout.1" },
+      { name = "stdout", alias = "archive" },
+    ]
+  }
+  expect_failures = [output.yaml_config]
+}
+
+run "route_to_alias_that_is_its_own_generated_name" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "eq", value = "error" }] }, outputs = ["stdout.0"] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+    outputs_ = [
+      { name = "stdout", alias = "stdout.0" },
+      { name = "http", alias = "archive" },
+    ]
+  }
+  assert {
+    condition     = strcontains(output.yaml_config, "to: {\"outputs\":[\"stdout.0\"]}")
+    error_message = "An alias that equals only its own generated name is unambiguous."
+  }
+}
+
 run "output_that_no_route_names" {
   command = plan
   variables {
