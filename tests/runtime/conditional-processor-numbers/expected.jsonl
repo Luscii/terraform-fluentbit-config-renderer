@@ -1,0 +1,7 @@
+{"ms":-5,"lt":"yes","lte":"yes"}
+{"ms":0,"lte":"yes"}
+{"ms":499,"lte":"yes"}
+{"ms":499.5,"lte":"yes"}
+{"ms":500,"gte":"yes"}
+{"ms":501,"gt":"yes","gte":"yes"}
+{"ms":"700","gt":"yes","gte":"yes"}

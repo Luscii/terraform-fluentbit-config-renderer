@@ -15,4 +15,4 @@ Start Fluent Bit with either format:
 - classic: `fluent-bit -R parsers.conf -c fluent-bit.conf`
 - YAML: `fluent-bit -c fluent-bit.yaml`
 
-Applying it creates no resources. Running Fluent Bit with it writes to CloudWatch Logs, so that needs AWS credentials.
+Applying it creates no resources. Running Fluent Bit with it writes to CloudWatch Logs, so that needs AWS credentials and an existing log group, `/ecs/my-app`.

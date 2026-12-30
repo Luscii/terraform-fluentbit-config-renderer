@@ -1,0 +1,3 @@
+{"log":"Info one","by_route":"yes","output":"archive"}
+{"log":"Error two","by_route":"yes","output":"archive"}
+{"log":"Error two","by_route":"yes","output":"alerts"}

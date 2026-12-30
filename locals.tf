@@ -31,6 +31,8 @@ locals {
         input.threaded != null ? [["Threaded", input.threaded ? "On" : "Off"]] : [],
         [for p in input.extra_properties : [p.key, p.value]],
       )
+      processors = input.processors
+      routes     = input.routes
     }
   ]
 
@@ -63,6 +65,7 @@ locals {
         output.workers != null ? [["Workers", tostring(output.workers)]] : [],
         [for p in output.extra_properties : [p.key, p.value]],
       )
+      processors = output.processors
     }
   ]
 
@@ -101,7 +104,7 @@ locals {
 
   # ── Canonical sections: single ordered list ──
   # Both formats render from this list. Rules stay structured, because each
-  # format writes them differently.
+  # format writes them differently. Processors and routes are YAML only.
 
   sections = [
     for s in concat(
@@ -115,8 +118,12 @@ locals {
       type       = s.type
       properties = s.properties
       rules      = try(s.rules, [])
+      processors = try(s.processors, [])
+      routes     = try(s.routes, [])
     }
   ]
+
+  uses_yaml_only_features = anytrue([for s in local.sections : length(s.processors) + length(s.routes) > 0])
 
   # ── Classic format ──
   # PARSER and MULTILINE_PARSER are only allowed in a separate parsers file,
@@ -172,6 +179,52 @@ locals {
             "  - state: ${trimspace(yamlencode(r.state))}",
             "    regex: ${trimspace(yamlencode(r.regex))}",
             "    next_state: ${trimspace(yamlencode(r.next_state))}",
+          ]
+        ]),
+        # JSON is valid YAML. It keeps a value with line breaks, such as Lua
+        # code, on one line; yamlencode() would not.
+        length(s.processors) > 0 ? ["processors:", "  logs:"] : [],
+        flatten([
+          for p in s.processors : [
+            for i, line in concat(
+              ["name: ${jsonencode(p.name)}"],
+              [
+                for key in distinct([for e in p.extra_properties : lower(e.key)]) :
+                format(
+                  length([for e in p.extra_properties : e if lower(e.key) == key]) == 1 ? "%s: %s" : "%s: [%s]",
+                  [for e in p.extra_properties : e.key if lower(e.key) == key][0],
+                  join(", ", [for e in p.extra_properties : jsonencode(e.value) if lower(e.key) == key])
+                )
+              ],
+              p.condition == null ? [] : [
+                format("condition: {\"op\":%s,\"rules\":[%s]}", jsonencode(p.condition.op), join(",", [
+                  for r in p.condition.rules :
+                  # Here Fluent Bit compares with 0, unless the number has a
+                  # decimal point and no quotes. jsonencode() would write 500.0
+                  # as 500. In a route, text works.
+                  contains(["gt", "gte", "lt", "lte"], r.op)
+                  ? format(
+                    "{\"field\":%s,\"op\":%s,\"value\":%s}",
+                    jsonencode(r.field), jsonencode(r.op), length(regexall("\\.", r.value)) > 0 ? r.value : "${r.value}.0"
+                  )
+                  : jsonencode({ field = r.field, op = r.op, value = one([for v in [r.value, r.values] : v if v != null]) })
+                ]))
+              ]
+            ) : "${i == 0 ? "    - " : "      "}${line}"
+          ]
+        ]),
+        length(s.routes) > 0 ? ["routes:", "  logs:"] : [],
+        flatten([
+          for route in s.routes : [
+            "    - name: ${jsonencode(route.name)}",
+            format("      condition: %s", !route.default ? jsonencode({
+              op = route.condition.op
+              rules = [
+                for r in route.condition.rules :
+                { field = r.field, op = r.op, value = one([for v in [r.value, r.values] : v if v != null]) }
+              ]
+            }) : jsonencode({ default = true })),
+            "      to: ${jsonencode({ outputs = route.outputs })}",
           ]
         ])
       )
