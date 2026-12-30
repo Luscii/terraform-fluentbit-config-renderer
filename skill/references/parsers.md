@@ -212,6 +212,7 @@ The filter turns the joined text into fields. Leave it and its parser out to kee
 
 | Attribute | What it does |
 |---|---|
+| `name` | Must differ from the others in more than capitals, and can't be `docker`, `cri`, `go`, `java`, `python`, `ruby` or `json`. Those are built in, and Fluent Bit would ignore yours without a message, so the plan fails. |
 | `type` | `regex` with `rules`; or `endswith` or `equal` with `match_string`. |
 | `rules` | `state`, `regex` between slashes, `next_state`. After the last slash, only `i`, `m` and `x` can follow. The first `state` must be exactly `start_state`. A later one can hold several: `cont1,cont2`. |
 | `match_string` | For `endswith` and `equal`: text that ends a message, such as `\`. |
