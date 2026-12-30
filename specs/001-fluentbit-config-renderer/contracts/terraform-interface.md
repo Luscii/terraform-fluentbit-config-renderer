@@ -217,12 +217,15 @@ conditions.
   In the other sections the YAML repeats the key.
 - `inputs`, `filters`, `outputs_`: `log_level` has the same allowed
   values as in `service`.
-- `parsers`: format `regex` requires `regex`.
+- `parsers`: format `regex` requires `regex`. Names are unique, not
+  counting spaces around them. `time_offset` is like `+0200` or
+  `+02:00`, or is `Z`.
 - `multiline_parsers`: type `regex` requires `rules`, the other types
   require `match_string` and take no rules. The first rule has state
   `start_state` and no other, and every `next_state` is one state of a
   rule. A later rule can have several states, separated by commas.
-- No value contains a line break (precondition on `classic_config`).
+- No value is empty or contains a line break (preconditions on
+  `classic_config`).
 
 ## Output Values
 

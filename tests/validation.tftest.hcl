@@ -579,3 +579,84 @@ run "line_break_in_rule" {
 
   expect_failures = [output.classic_config]
 }
+
+# Fluent Bit doesn't load a configuration with an empty value.
+run "empty_value_in_an_input" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy", tag = "" }]
+  }
+
+  expect_failures = [output.classic_config]
+}
+
+run "empty_value_in_a_parser" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "regex", regex = "" }]
+  }
+
+  expect_failures = [output.classic_config]
+}
+
+run "only_spaces_in_a_multiline_parser" {
+  command = plan
+
+  variables {
+    multiline_parsers = [{ name = "m", type = "endswith", match_string = " " }]
+  }
+
+  expect_failures = [output.classic_config]
+}
+
+run "two_parsers_with_the_same_name" {
+  command = plan
+
+  variables {
+    # Fluent Bit ignores spaces around a name.
+    parsers = [{ name = "p", format = "json" }, { name = "p ", format = "logfmt" }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "parser_names_that_differ_in_capitals" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json" }, { name = "P", format = "logfmt" }]
+  }
+}
+
+run "parser_time_offset_valid" {
+  command = plan
+
+  variables {
+    parsers = [
+      for i, offset in ["+0200", "-05:30", "+1400", "Z"] :
+      { name = "p${i}", format = "json", time_key = "t", time_format = "%H:%M", time_offset = offset }
+    ]
+  }
+}
+
+run "parser_time_offset_without_minutes" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json", time_key = "t", time_format = "%H:%M", time_offset = "+02" }]
+  }
+
+  expect_failures = [var.parsers]
+}
+
+run "parser_time_offset_name" {
+  command = plan
+
+  variables {
+    parsers = [{ name = "p", format = "json", time_key = "t", time_format = "%H:%M", time_offset = "UTC" }]
+  }
+
+  expect_failures = [var.parsers]
+}

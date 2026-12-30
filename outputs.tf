@@ -13,6 +13,19 @@ output "classic_config" {
     ]))
     error_message = "Values must not contain line breaks."
   }
+
+  precondition {
+    condition = !anytrue(flatten([
+      for s in local.sections : [for p in s.properties : trimspace(p[1]) == ""]
+    ]))
+    # nonsensitive(), because Terraform hides a message that depends on a secret,
+    # and try(), because it fails in older versions when there is no secret.
+    error_message = "Fluent Bit doesn't load a configuration with an empty value. Give these a value, or leave them out: ${join(", ", distinct(flatten([
+      for s in local.sections : [
+        for p in s.properties : "${p[0]} in ${s.type}" if try(nonsensitive(trimspace(p[1]) == ""), trimspace(p[1]) == "")
+      ]
+    ])))}."
+  }
 }
 
 output "classic_parsers_config" {

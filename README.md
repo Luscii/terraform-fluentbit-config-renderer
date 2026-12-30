@@ -105,9 +105,10 @@ Write the pattern between slashes, as Fluent Bit should see it. The module adds 
 - a `regex` parser without a `regex`
 - multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
 - an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
-- a line break in a value
+- a line break in a value, and an empty value in any attribute
+- two parsers with the same name, and a `time_offset` that isn't like `+0200`
 
-Plugin names and plugin settings are not checked. For those, run the rendered files through Fluent Bit.
+Plugin names, plugin settings and regular expressions are not checked. For those, run the rendered files through Fluent Bit.
 
 ## Examples
 
