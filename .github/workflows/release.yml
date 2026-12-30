@@ -24,10 +24,11 @@ jobs:
   promote_release:
     needs: validate
     # Queue instead of cancel: a cancelled run can leave some of the tags behind.
+    # `max`, because by default a new job replaces the one that is waiting.
     # Only for this job, because every version has to be published.
     concurrency:
       group: ci-release
-      cancel-in-progress: false
+      queue: max
     uses: ./.github/workflows/promote-release.yml
     permissions:
       contents: write # to push the moving major/minor/latest tags

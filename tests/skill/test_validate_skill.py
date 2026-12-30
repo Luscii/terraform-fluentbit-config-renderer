@@ -271,6 +271,11 @@ class CheckerTest(unittest.TestCase):
         answer = f'module "logs" {{\n  source  = "{check.MODULE_SOURCE}"\n  version = "1.0.0" # the newest\n}}\n'
         self.assertNotIn("version", check.as_module("answer", answer))
 
+    def test_source_that_is_almost_right(self):
+        for wrong in ("-typo", "/", "?ref=main", "//modules/x"):
+            answer = f'module "logs" {{\n  source = "{check.MODULE_SOURCE}{wrong}"\n  inputs = []\n}}\n'
+            self.assertIsNone(check.as_module("answer", answer), wrong)
+
     def test_answer_for_the_test(self):
         config = (
             "pipeline:\n  inputs:\n    - name: tail\n      path: \"/logs/app.log*\"\n      storage.type: filesystem\n"

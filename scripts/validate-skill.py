@@ -389,7 +389,7 @@ def write(path, text):
 def as_module(name, text, extra_input="", extra_output=""):
     """The Terraform for one example, or None when it isn't about this module."""
     inputs = list(variables())
-    if re.search(rf'^\s*source\s*=\s*"{re.escape(MODULE_SOURCE)}', text, re.M):
+    if re.search(rf'^\s*source\s*=\s*"{re.escape(MODULE_SOURCE)}"', text, re.M):
         text = re.sub(r'^\s*version\s*=\s*"[^"]*".*\n', "", text, flags=re.M)
         text = re.sub(r'(^\s*source\s*=\s*)"[^"]*"', rf'\1"{ROOT}"', text, flags=re.M)
         return re.sub(r'^module "[^"]+"', f'module "{name}"', text, count=1, flags=re.M) + "\n"
