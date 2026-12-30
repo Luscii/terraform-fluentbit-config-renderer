@@ -104,7 +104,8 @@ adds those.
 
 - Use the names from Fluent Bit's documentation, such as `path` or `multiline.parser`. Upper and
   lower case are the same.
-- Values are always text: `"5"`, `"true"`.
+- Values are always text: `"5"`, `"true"`. The module refuses an empty one, also in the other
+  attributes. Leave the setting out instead.
 - A key may repeat, for example `exclude` in `grep`. Put equal keys next to each other.
 - A setting with its own attribute can't be here too.
 - Write `$${NAME}` for an environment variable that Fluent Bit reads when it starts, and `\\d` for

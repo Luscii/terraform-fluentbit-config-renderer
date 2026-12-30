@@ -280,6 +280,8 @@ The module also checks that:
 - each name in `outputs` is the `alias` of one output, and isn't also the plugin name of another, or the name Fluent Bit gives it: `<plugin>.<index>`, such as `stdout.0`;
 - an input with routes has an `alias` that no other input has. Only when no other input has the same plugin can it do without, as
   in the example. Otherwise 4.2.2 gives the routes to the first input with that plugin, such as the first of two `tail` inputs;
+- no `alias` has a `$${VAR}` in it when an input has routes. Fluent Bit fills it in, but doesn't find the input or output
+  by it. Use the text itself, or a Terraform variable;
 - there are at least two outputs, or two inputs. With one of each, 4.2.2 ignores the routes.
 
 ## Used less

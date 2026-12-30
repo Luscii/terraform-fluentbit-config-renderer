@@ -20,6 +20,9 @@ Defining a parser does nothing yet. Name it in one of these places:
 file that isn't loaded. If one is missing, `tail` logs `parser 'json' is not registered` and doesn't
 parse anything. With the filter, Fluent Bit doesn't start.
 
+Give each parser a name of its own. The module refuses two with the same name, because Fluent Bit doesn't
+start with them, or (4.2.2 with the classic files) runs without your parsers.
+
 With `classic_config`, the parsers are in the other file, `classic_parsers_config`. Load that too.
 
 ## Attributes
@@ -33,7 +36,7 @@ With `classic_config`, the parsers are in the other file, `classic_parsers_confi
 | `time_key` | none | Field with the time of the record. |
 | `time_format` | none | How that time is written. |
 | `time_keep` | `false` | `true` keeps the field after reading the time. |
-| `time_offset` | none | Zone for times without one: `+0100`. |
+| `time_offset` | none | Zone for times without one: `+0100`, `+01:00` or `Z`. The module refuses `+01` and `UTC`. |
 | `types` | none | Types of the fields: `status:integer duration:float ok:bool`. |
 
 In `extra_properties`: `skip_empty_values` (`true`), `time_strict` (`true`), `time_system_timezone`
@@ -85,6 +88,8 @@ parsers = [
 - In Terraform, write each `\` twice and `"` as `\"`.
 - The syntax is Ruby's, so test the pattern in an editor for Ruby. If it doesn't fit, the line stays as it was,
   without an error.
+- The module doesn't check the pattern. With a pattern that Fluent Bit can't read, the same happens as with two equal
+  names.
 - Begin with `^` and end with `$`. Prefer `[^"]*` to `.*`, which is slow on long lines.
 
 ## Time

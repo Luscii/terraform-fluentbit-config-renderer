@@ -216,6 +216,15 @@ records = [{ msg = "a", date = 1767323045.0 }]
 log = ""
 
 [[case]]
+id = "regex-that-cannot-be-read"
+file = "parsers.md"
+mentions = ["a pattern that Fluent Bit can't read"]
+config = 'parsers = [{ name = "broken", format = "regex", regex = "^(?<level>" }]'
+input = "a\n"
+starts = false
+log = "contains errors"
+
+[[case]]
 id = "regex-values-are-text"
 file = "parsers.md"
 mentions = ["types"]
