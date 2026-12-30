@@ -71,7 +71,7 @@ the build, every other warning is tested in the same way.
 | Two routes of one input name the same output | **That output gets the records of only one route**; the rest disappear, no message. Two outputs with the same destination do work. The module now refuses the first |
 | `grep` on a field that is a number, such as `status` after JSON | It never matches: `regex` drops every record, `exclude` keeps every record. No message |
 | The built-in multiline parsers `java` and `python` | They start at the exception, so a log line and its stack trace become two records |
-| `gt`, `gte`, `lt` or `lte` in the condition of a processor | **Fluent Bit compares with 0**, whatever the value is. In a route, they work |
+| `gt`, `gte`, `lt` or `lte` in the condition of a processor | **Fluent Bit compares with 0**, unless the number is written as `500.0`. In a route, they work. The module now writes it that way |
 | A condition with `lt`, `neq` or `not_regex` on a field that a record doesn't have | It is true, so a route also takes lines that weren't parsed |
 | **The presets module's outputs passed to this module** | Terraform accepts them, but drops every rule: `grep` without a pattern, `modify` without fields. No message |
 

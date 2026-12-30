@@ -195,8 +195,6 @@ inputs = [
 
 - **Only `content_modifier` takes a condition.** For a filter as a processor, the module refuses it, because
   4.2.2 ignores it and changes every record.
-- **`gt`, `gte`, `lt` and `lte` don't work in a processor.** Fluent Bit compares with 0 there, whatever the `value` is. So
-  `gte` with `500` is true for every positive number. Use a `regex`, as above. In a route, they do work.
 - **A record without the field satisfies `lt`, `lte`, `neq` and `not_regex`.** So a route for `$duration` with `lt` also takes every line
   that wasn't parsed. Add a rule that the field has to exist: `{ field = "$duration", op = "regex", value = "." }`.
 - Text and numbers are the same here: `"500"` and `500` both match `eq` with `500`. (`grep` does need text.)

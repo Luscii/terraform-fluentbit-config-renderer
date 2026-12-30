@@ -487,41 +487,6 @@ records = [
   { log = "not json", to = "lt" }, { log = "not json", to = "neq" }, { log = "not json", to = "not-regex" },
 ]
 
-# If this fails because the module or Fluent Bit now compares well: change the
-# text in the skill too.
-[[case]]
-id = "processor-compares-numbers-with-zero"
-file = "processors-and-routes.md"
-mentions = ["gte", "compares with 0"]
-config = '''
-inputs = [{
-  name = "tail"
-  extra_properties = [
-    { key = "path", value = "/case/input.log" },
-    { key = "read_from_head", value = "true" },
-    { key = "parser", value = "json" },
-  ]
-  processors = [
-    {
-      name             = "content_modifier"
-      extra_properties = [{ key = "action", value = "upsert" }, { key = "key", value = "gte" }, { key = "value", value = "yes" }]
-      condition        = { rules = [{ field = "$status", op = "gte", value = "500" }] }
-    },
-    {
-      name             = "content_modifier"
-      extra_properties = [{ key = "action", value = "upsert" }, { key = "key", value = "regex" }, { key = "value", value = "yes" }]
-      condition        = { rules = [{ field = "$status", op = "regex", value = "^5\\d\\d$" }] }
-    },
-  ]
-}]
-parsers = [{ name = "json", format = "json" }]
-'''
-input = '''
-{"status":200}
-{"status":503}
-'''
-records = [{ status = 200, gte = "yes" }, { status = 503, gte = "yes", regex = "yes" }]
-
 [[case]]
 id = "route-with-a-broken-regex"
 file = "processors-and-routes.md"
