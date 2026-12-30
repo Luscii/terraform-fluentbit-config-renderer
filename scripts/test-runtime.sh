@@ -40,12 +40,14 @@ exec </dev/null # nothing here may wait for input
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CASES_DIR="$ROOT/tests/runtime"
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
-# 1. AWS for Fluent Bit 3.2.0 = Fluent Bit 4.2.2, what ECS tasks run (FireLens).
-# 2. The current upstream release, to catch what the next upgrade would break.
+# 1. AWS for Fluent Bit 3.2.0 = Fluent Bit 4.2.2, for ECS tasks that still run it.
+# 2. AWS for Fluent Bit 3.6.0 = Fluent Bit 5.2.1, the version for ECS (FireLens).
+# 3. The current upstream release, to catch what the next upgrade would break.
+# validate-skill.py checks the skill against the first two.
 # The AWS images come from Docker Hub. public.ecr.aws has the same ones, but can
 # refuse downloads from CI runners ("Data limit exceeded").
-IMAGES="${FLUENT_BIT_IMAGES:-amazon/aws-for-fluent-bit:3.2.0 fluent/fluent-bit:5.2.2}"
-ECS_INIT_IMAGE="${ECS_INIT_IMAGE:-amazon/aws-for-fluent-bit:init-3.2.0}"
+IMAGES="${FLUENT_BIT_IMAGES:-amazon/aws-for-fluent-bit:3.2.0 amazon/aws-for-fluent-bit:3.6.0 fluent/fluent-bit:5.2.2}"
+ECS_INIT_IMAGES="${ECS_INIT_IMAGES:-amazon/aws-for-fluent-bit:init-3.2.0 amazon/aws-for-fluent-bit:init-3.6.0}"
 
 WORK="$(mktemp -d)"
 RUN_ID="fluentbit-test-$$"
@@ -162,7 +164,9 @@ result_file() { # case format image
 RUNS="$(
   for case in $CASES; do
     if [ -e "$CASES_DIR/$case/firelens.conf" ]; then
-      echo "$case ecs $ECS_INIT_IMAGE"
+      for image in $ECS_INIT_IMAGES; do
+        echo "$case ecs $image"
+      done
     else
       for image in $IMAGES; do
         [ -e "$CASES_DIR/$case/yaml-only" ] || echo "$case classic $image"

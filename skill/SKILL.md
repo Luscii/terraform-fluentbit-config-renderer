@@ -117,7 +117,7 @@ file. Write `$${DD_API_KEY}`, and give the container that variable from Secrets 
 
 ## Mistakes
 
-These go wrong in practice, worst first. All were tested in Fluent Bit 4.2.2 and 5.2.2.
+These go wrong in practice, worst first. All were tested in Fluent Bit 4.2.2 and 5.2.1.
 
 **Records disappear, without a message:**
 
@@ -145,8 +145,8 @@ filters = [{ name = "modify", match = "app-*", extra_properties = [{ key = "set"
 **Fluent Bit doesn't start:**
 
 6. **A setting that the version doesn't have**, or a typo in `extra_properties`: `unknown configuration property`.
-   The online documentation describes the newest version, while AWS for Fluent Bit 3.2.0 contains **4.2.2**.
-   For example, `throttle` on an output only exists in 5.x.
+   The online documentation describes the newest version, but AWS for Fluent Bit 3.6.0 contains
+   **5.2.1** and 3.2.0 contains **4.2.2**. Look up which image the task runs. For example, `throttle` on an output only exists in 5.x.
 
 **Something else happens than you wrote:**
 
@@ -165,7 +165,7 @@ Do this for every configuration that you write or change:
    accepts settings that don't exist.
 
 ```bash
-docker run --rm --entrypoint /fluent-bit/bin/fluent-bit amazon/aws-for-fluent-bit:3.2.0 -J > settings.json
+docker run --rm --entrypoint /fluent-bit/bin/fluent-bit amazon/aws-for-fluent-bit:3.6.0 -J > settings.json
 ```
 
 3. **Start it with a few real lines** and look at the records and the log:

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-The warnings and messages were tested in Fluent Bit 4.2.2 and 5.2.2, except where it says "(docs)": that comes from the
+The warnings and messages were tested in Fluent Bit 4.2.2 and 5.2.1, except where it says "(docs)": that comes from the
 documentation.
 
 - [Try it with real lines](#try-it-with-real-lines) · [Nothing arrives](#nothing-arrives) · [Some lines are missing](#some-lines-are-missing) ·
@@ -9,8 +9,8 @@ documentation.
 
 ## Try it with real lines
 
-This finds most mistakes, in a minute, without AWS. Use the version that will run: `amazon/aws-for-fluent-bit:3.2.0` contains
-4.2.2, like the image on ECS.
+This finds most mistakes, in a minute, without AWS. Use the version that will run on ECS: `amazon/aws-for-fluent-bit:3.6.0` contains
+5.2.1, and `3.2.0` contains 4.2.2.
 
 1. Copy the module's inputs to a test. Replace the input by a file, and the outputs by `stdout`, but keep
    **the same tag and `match`**. For FireLens, use a tag such as `app-firelens-test`, and put the text in `log`:
@@ -57,7 +57,7 @@ outputs_ = [
 3. Start it for five seconds:
 
 ```bash
-docker run --rm -v "$PWD/test:/test:ro" --entrypoint timeout amazon/aws-for-fluent-bit:3.2.0 5 /fluent-bit/bin/fluent-bit -c /test/fluent-bit.yaml
+docker run --rm -v "$PWD/test:/test:ro" --entrypoint timeout amazon/aws-for-fluent-bit:3.6.0 5 /fluent-bit/bin/fluent-bit -c /test/fluent-bit.yaml
 ```
 
 4. Check that each line that has to arrive is there, that it has the right fields and time (`date`, in seconds), and that the log
@@ -69,7 +69,7 @@ Then check the names of all settings, because `stdout` doesn't check those of th
 search it for each plugin:
 
 ```bash
-docker run --rm --entrypoint /fluent-bit/bin/fluent-bit amazon/aws-for-fluent-bit:3.2.0 -J > settings.json
+docker run --rm --entrypoint /fluent-bit/bin/fluent-bit amazon/aws-for-fluent-bit:3.6.0 -J > settings.json
 ```
 
 **`--dry-run` isn't enough.** In 4.2.2, it accepts settings that don't exist. It does find mistakes in the format of the file.

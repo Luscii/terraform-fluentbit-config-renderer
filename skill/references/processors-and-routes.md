@@ -1,6 +1,6 @@
 # Processors and routes: per source, and by content
 
-The warnings were tested in Fluent Bit 4.2.2 and 5.2.2, except where it says "(docs)": that comes from the
+The warnings were tested in Fluent Bit 4.2.2 and 5.2.1, except where it says "(docs)": that comes from the
 documentation.
 
 - [Which one](#which-one) · [Tags](#tags-the-normal-way) · [Processors](#processors) · [`content_modifier`](#content_modifier) ·

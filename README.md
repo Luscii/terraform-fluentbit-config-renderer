@@ -145,7 +145,7 @@ outputs_ = [
 ```
 
 - **The classic outputs are `null`** as soon as you use either one, because classic format has neither. So you can't use them with the AWS init image.
-- **You need Fluent Bit 4.2 or later.** AWS for Fluent Bit 3.2.0 has 4.2.2.
+- **You need Fluent Bit 4.2 or later.** AWS for Fluent Bit 3.6.0 has 5.2.1, and 3.2.0 has 4.2.2.
 - **Parse in a processor, not in a filter.** Filters run after routing, so a route doesn't see what they change.
 - **To a filter, the tag of a routed record is the name of its route.** For the route `errors`, a filter needs `match = "errors"`. With the tag of the input, the filter doesn't change the record, and Fluent Bit gives no error. Don't use `"*"` for `rewrite_tag`: it sends every record twice then.
 - **A record that a filter sends out again follows its tag, not the routes.** `rewrite_tag` does that. Give the output for those records a `match`, and give the outputs in the routes one too, because their default `*` also fits. See [this test case](tests/runtime/routes-and-filters/case.tfvars).
@@ -217,10 +217,10 @@ terraform test
 
 It covers:
 
-- both formats (processors and routes: only YAML), on Fluent Bit 4.2.2 (AWS for Fluent Bit 3.2.0, for ECS) and 5.2.2
-- the ECS startup, through the real init image. The files come from disk instead of S3.
+- both formats (processors and routes: only YAML), on Fluent Bit 5.2.1 (AWS for Fluent Bit 3.6.0, for ECS), 4.2.2 (the older AWS image 3.2.0) and 5.2.2
+- the ECS startup, through the real init images of AWS for Fluent Bit 3.6.0 and 3.2.0. The files come from disk instead of S3.
 
-`validate-skill.py` checks the skill: its examples start, its settings and defaults exist in both versions, and Fluent Bit does what the warnings say. It needs Docker and Python 3.11. If you change an input or a Fluent Bit version, it shows what to change in the skill. To check a part, name it, such as `./scripts/validate-skill.py tables`.
+`validate-skill.py` checks the skill: its examples start, its settings and defaults exist in both AWS versions, and Fluent Bit does what the warnings say. It needs Docker and Python 3.11. If you change an input or a Fluent Bit version, it shows what to change in the skill. To check a part, name it, such as `./scripts/validate-skill.py tables`.
 
 To test your own configuration, add a directory to [tests/runtime](./tests/runtime/) with three files, then run `./scripts/test-runtime.sh <directory>`:
 

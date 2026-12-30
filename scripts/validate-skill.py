@@ -59,11 +59,12 @@ MODULE_SOURCE = "registry.connectstudios.com/luscii/config-renderer/fluentbit"
 PARALLEL = int(os.environ.get("PARALLEL", "12"))
 STARTUP_SECONDS = 30
 
-# The versions are named in one place, scripts/test-runtime.sh. The first is what
-# ECS runs, the second is the newest.
-IMAGES = os.environ.get("FLUENT_BIT_IMAGES", "").split() or re.search(
+# The versions are named in one place, scripts/test-runtime.sh. The skill is about
+# the first two: the older and the newer AWS image.
+VERSIONS = os.environ.get("FLUENT_BIT_IMAGES", "").split() or re.search(
     r"FLUENT_BIT_IMAGES:-([^}]+)\}", (ROOT / "scripts/test-runtime.sh").read_text()
 )[1].split()
+IMAGES = VERSIONS[:2]
 
 # Containers have no network, no credentials and no log files, so these messages
 # say nothing about the example. They name the part of Fluent Bit that reports

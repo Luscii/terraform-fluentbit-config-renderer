@@ -57,6 +57,10 @@ esac
 """
 
 
+# Only the newest version has a shared setting whose default differs per plugin.
+NEWEST = mock.patch.object(check, "IMAGES", [check.IMAGES[0], check.VERSIONS[-1]])
+
+
 class CheckerTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -140,6 +144,7 @@ class CheckerTest(unittest.TestCase):
 
     # tables
 
+    @NEWEST
     def test_tables(self):
         self.write(
             "references/inputs.md",
@@ -175,6 +180,7 @@ class CheckerTest(unittest.TestCase):
             "`retry_limit` also exists",
         )
 
+    @NEWEST
     def test_wrong_defaults_of_shared_settings(self):
         self.write(
             "references/delivery.md",

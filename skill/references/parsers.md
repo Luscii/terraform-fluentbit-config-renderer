@@ -1,6 +1,6 @@
 # Parsers: from text to fields
 
-The warnings were tested in Fluent Bit 4.2.2 and 5.2.2, except where it says "(docs)": that comes from the
+The warnings were tested in Fluent Bit 4.2.2 and 5.2.1, except where it says "(docs)": that comes from the
 documentation.
 
 - [Where a parser is used](#where-a-parser-is-used) · [Attributes](#attributes) · [JSON](#json) · [Regular expressions](#regular-expressions)
