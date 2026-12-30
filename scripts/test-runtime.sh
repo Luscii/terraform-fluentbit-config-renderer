@@ -126,7 +126,9 @@ run_case() { # case format image result-file
   normalize "$keep_date" <"$expected" >"$result.expected"
   { grep '^{' "$log" || true; } | normalize "$keep_date" >"$result.actual"
 
-  ! grep -qE '\[ ?error\]' "$log" || reason="${reason:+$reason; }Fluent Bit logged an error"
+  # Only Fluent Bit's own messages: a record can contain "[error]" too.
+  grep -v '^{' "$log" >"$result.messages" || true
+  ! grep -qE '\[ ?error\]' "$result.messages" || reason="${reason:+$reason; }Fluent Bit logged an error"
   diff -u "$result.expected" "$result.actual" >"$result.diff" || reason="${reason:+$reason; }records differ"
   if [ -n "$reason" ]; then echo "FAIL $reason" >"$result"; else echo "PASS" >"$result"; fi
 }
@@ -199,7 +201,7 @@ while read -r case format image; do
   else
     # The first two lines of the diff only name temp files.
     sed '1,2d; s/^/    /' "$result.diff" 2>/dev/null || true
-    { grep -E '\[ ?(error|warn)\]' "$result.log" 2>/dev/null || true; } | head -5 | sed 's/^/    /'
+    { grep -E '\[ ?(error|warn)\]' "$result.messages" 2>/dev/null || true; } | head -5 | sed 's/^/    /'
   fi
 done <<<"$RUNS"
 

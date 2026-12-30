@@ -1,0 +1,3 @@
+{"log":"SELECT a\nFROM b;\n"}
+{"log":"[error] payment\nfailed;\n"}
+{"log":"DELETE c;\n"}
