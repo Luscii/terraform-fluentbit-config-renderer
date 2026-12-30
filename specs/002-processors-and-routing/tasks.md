@@ -55,3 +55,10 @@ Found while testing the warnings of spec 003.
 - [x] T024 `tests/routes.tftest.hcl` rejects an output in two routes of one input, and failed before T025
 - [x] T025 Add the check for FR-006 to `inputs`, and describe the alternative in the README
 - [x] T026 The case `routes-to-two-outputs` shows that the alternative loses nothing, also with two inputs
+
+## Phase 7: Number comparisons in processor conditions
+
+Found while testing the warnings of spec 003.
+
+- [x] T027 `tests/processors.tftest.hcl` and the case `conditional-processor-numbers` cover `gt`, `gte`, `lt` and `lte`, and failed before T028
+- [x] T028 Render these numbers with a decimal point and without quotes (FR-011)

@@ -63,7 +63,8 @@ where noted.
 | Invalid regular expression | Never matches, no message | Not caught, see Edge Cases |
 | `in` with a single value instead of a list | Never matches, no message | FR-005 |
 | `${VAR}` in the value of a condition | Not replaced, so it never matches | FR-005 |
-| Numbers written as text (`"500"`) | Compared as numbers | None needed |
+| Numbers written as text (`"500"`) in a route | Compared as numbers | None needed |
+| `gt`, `gte`, `lt` or `lte` in a processor condition | **Compares with 0**, unless the number has a decimal point and no quotes (`500.0`) | FR-011 |
 | A condition on a filter that is used as a processor | **4.2.2 ignores the condition** and changes every record; 5.2.2 applies it | FR-004 |
 | `match: "*"` on outputs that routes use | Doesn't affect the routes, but an input without routes still sends to them | FR-010 |
 | Repeated key in a processor, as a list | Works | FR-002 |
@@ -221,7 +222,8 @@ the result.
 - **FR-011**: `yaml_config` MUST contain the processors and routes. As
   soon as either is used, `classic_config` and
   `classic_parsers_config` MUST be `null`, and their descriptions MUST
-  say so.
+  say so. In a processor condition, the number for `gt`, `gte`, `lt` and
+  `lte` MUST have a decimal point and no quotes.
 - **FR-012**: Without processors and routes, all outputs MUST stay
   identical to those of spec 001.
 - **FR-013**: The runtime tests MUST cover every acceptance scenario

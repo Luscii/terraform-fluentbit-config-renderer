@@ -142,6 +142,46 @@ run "processor_condition" {
   }
 }
 
+run "processor_condition_compares_numbers" {
+  command = plan
+
+  variables {
+    inputs = [{ name = "dummy" }]
+    outputs_ = [
+      {
+        name = "stdout"
+        processors = [
+          {
+            name = "content_modifier"
+            condition = {
+              rules = [
+                { field = "$a", op = "gt", value = "500" },
+                { field = "$a", op = "gte", value = "-1" },
+                { field = "$a", op = "lt", value = "0.5" },
+                { field = "$a", op = "lte", value = "500.0" },
+                { field = "$a", op = "eq", value = "500" },
+                { field = "$a", op = "in", values = ["500", "501"] },
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+
+  assert {
+    condition = strcontains(output.yaml_config, join(",", [
+      "[{\"field\":\"$a\",\"op\":\"gt\",\"value\":500.0}",
+      "{\"field\":\"$a\",\"op\":\"gte\",\"value\":-1.0}",
+      "{\"field\":\"$a\",\"op\":\"lt\",\"value\":0.5}",
+      "{\"field\":\"$a\",\"op\":\"lte\",\"value\":500.0}",
+      "{\"field\":\"$a\",\"op\":\"eq\",\"value\":\"500\"}",
+      "{\"field\":\"$a\",\"op\":\"in\",\"value\":[\"500\",\"501\"]}]",
+    ]))
+    error_message = "gt, gte, lt and lte need a number with a decimal point, the other operators need text. Got:\n${output.yaml_config}"
+  }
+}
+
 run "processor_value_with_line_breaks" {
   command = plan
 

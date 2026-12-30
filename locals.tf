@@ -197,13 +197,18 @@ locals {
                 )
               ],
               p.condition == null ? [] : [
-                format("condition: %s", jsonencode({
-                  op = p.condition.op
-                  rules = [
-                    for r in p.condition.rules :
-                    { field = r.field, op = r.op, value = one([for v in [r.value, r.values] : v if v != null]) }
-                  ]
-                }))
+                format("condition: {\"op\":%s,\"rules\":[%s]}", jsonencode(p.condition.op), join(",", [
+                  for r in p.condition.rules :
+                  # Here Fluent Bit compares with 0, unless the number has a
+                  # decimal point and no quotes. jsonencode() would write 500.0
+                  # as 500. In a route, text works.
+                  contains(["gt", "gte", "lt", "lte"], r.op)
+                  ? format(
+                    "{\"field\":%s,\"op\":%s,\"value\":%s}",
+                    jsonencode(r.field), jsonencode(r.op), length(regexall("\\.", r.value)) > 0 ? r.value : "${r.value}.0"
+                  )
+                  : jsonencode({ field = r.field, op = r.op, value = one([for v in [r.value, r.values] : v if v != null]) })
+                ]))
               ]
             ) : "${i == 0 ? "    - " : "      "}${line}"
           ]
