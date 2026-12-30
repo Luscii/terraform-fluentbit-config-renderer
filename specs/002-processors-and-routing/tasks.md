@@ -77,3 +77,5 @@ Found in the review of the pull request.
 - [x] T036 Add those checks to `inputs` and `outputs_` (FR-002, FR-006)
 - [x] T037 `tests/routes.tftest.hcl` accepts an output with its own `match` that no route names, and the case `routes-and-filters` shows what filters do with routed records; both failed before T038
 - [x] T038 Allow such an output (FR-008), and describe the tag that filters see (FR-010)
+- [x] T039 Four tests for null in a list, in `tests/processors.tftest.hcl` and `tests/routes.tftest.hcl`; all failed before T040
+- [x] T040 Reject null in `values` of a condition and in `outputs` of a route: Fluent Bit doesn't start with it, or no output has that name (FR-005, FR-006)

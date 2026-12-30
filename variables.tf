@@ -249,11 +249,11 @@ variable "inputs" {
         ]
         ]) : (
         contains(["in", "not_in"], r.op)
-        ? r.value == null && length(r.values == null ? [] : r.values) > 0
+        ? r.value == null && length(r.values == null ? [] : r.values) > 0 && alltrue([for v in r.values == null ? [] : r.values : v != null])
         : r.value != null && r.values == null
       )
     ])
-    error_message = "A rule with op in or not_in needs values (a list) and no value; every other op needs value and no values."
+    error_message = "A rule with op in or not_in needs values (a list, without null) and no value; every other op needs value and no values."
   }
 
   validation {
@@ -314,9 +314,9 @@ variable "inputs" {
 
   validation {
     condition = alltrue([
-      for r in flatten(var.inputs[*].routes) : length(r.outputs) > 0
+      for r in flatten(var.inputs[*].routes) : length(r.outputs) > 0 && alltrue([for o in r.outputs : o != null])
     ])
-    error_message = "A route needs at least one output."
+    error_message = "A route needs at least one output, and none of them can be null."
   }
 
   validation {
@@ -583,11 +583,11 @@ variable "outputs_" {
         ]
         ]) : (
         contains(["in", "not_in"], r.op)
-        ? r.value == null && length(r.values == null ? [] : r.values) > 0
+        ? r.value == null && length(r.values == null ? [] : r.values) > 0 && alltrue([for v in r.values == null ? [] : r.values : v != null])
         : r.value != null && r.values == null
       )
     ])
-    error_message = "A rule with op in or not_in needs values (a list) and no value; every other op needs value and no values."
+    error_message = "A rule with op in or not_in needs values (a list, without null) and no value; every other op needs value and no values."
   }
 
   validation {

@@ -293,6 +293,14 @@ run "input_processor_condition_in_with_empty_values" {
   expect_failures = [var.inputs]
 }
 
+run "input_processor_condition_in_with_null" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", processors = [{ name = "content_modifier", condition = { rules = [{ field = "$level", op = "in", values = ["error", null] }] } }] }]
+  }
+  expect_failures = [var.inputs]
+}
+
 run "input_processor_condition_eq_with_values" {
   command = plan
   variables {
@@ -441,6 +449,14 @@ run "output_processor_condition_in_with_empty_values" {
   command = plan
   variables {
     outputs_ = [{ name = "stdout", processors = [{ name = "content_modifier", condition = { rules = [{ field = "$level", op = "in", values = [] }] } }] }]
+  }
+  expect_failures = [var.outputs_]
+}
+
+run "output_processor_condition_in_with_null" {
+  command = plan
+  variables {
+    outputs_ = [{ name = "stdout", processors = [{ name = "content_modifier", condition = { rules = [{ field = "$level", op = "in", values = ["error", null] }] } }] }]
   }
   expect_failures = [var.outputs_]
 }

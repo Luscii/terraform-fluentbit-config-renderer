@@ -202,6 +202,7 @@ the result.
   - an operator other than `eq`, `neq`, `gt`, `gte`, `lt`, `lte`,
     `regex`, `not_regex`, `in` and `not_in`
   - a field that doesn't start with `$`
+  - null in a list of values
   - `in` and `not_in` without a list of values, and other operators
     without exactly one value
   - a value for `gt`, `gte`, `lt` or `lte` that isn't a number

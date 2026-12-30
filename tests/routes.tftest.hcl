@@ -454,6 +454,40 @@ run "route_condition_in_with_empty_values" {
   expect_failures = [var.inputs]
 }
 
+run "route_condition_in_with_null" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "in", values = ["error", null] }] }, outputs = ["alerts"] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# null equals the alias of an output without one.
+run "route_to_output_null" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "in", values = ["error"] }] }, outputs = [null] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+    outputs_ = [{ name = "stdout" }, { name = "stdout", alias = "archive" }]
+  }
+  expect_failures = [var.inputs]
+}
+
 run "route_condition_eq_with_values" {
   command = plan
   variables {
