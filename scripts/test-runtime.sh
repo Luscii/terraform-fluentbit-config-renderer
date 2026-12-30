@@ -102,7 +102,7 @@ run_case() { # case format image result-file
   esac
 
   if ! id="$(docker run -d --label "run=$RUN_ID" -v "$dir:/case:ro" \
-    "${entrypoint[@]}" "${args[@]}" 2>"$log")"; then
+    "${entrypoint[@]}" "${args[@]}" 2>"$result.messages")"; then
     echo "FAIL container did not start" >"$result"
     return 0
   fi
@@ -201,7 +201,9 @@ while read -r case format image; do
   else
     # The first two lines of the diff only name temp files.
     sed '1,2d; s/^/    /' "$result.diff" 2>/dev/null || true
-    { grep -E '\[ ?(error|warn)\]' "$result.messages" 2>/dev/null || true; } | head -5 | sed 's/^/    /'
+    # Without a message of Fluent Bit itself, the end of the log says why it isn't running.
+    { grep -m 5 -E '\[ ?(error|warn)\]' "$result.messages" ||
+      { [[ "$verdict" != *"not start"* && "$verdict" != *stopped* ]] || tail -n 5 "$result.messages"; }; } 2>/dev/null | sed 's/^/    /'
   fi
 done <<<"$RUNS"
 
