@@ -4,13 +4,15 @@
 # with the answers in <id>.hcl. The answer has to start in Fluent Bit as it is.
 # Then every destination is replaced by a file, and the records are compared.
 #
-#   config   patterns for whole lines that the rendered YAML has to contain, without
-#            the spaces, `- ` and quote around them
+#   outputs  for each plugin: patterns for whole lines that every output with that
+#            plugin has to contain, without the spaces and the quote around them.
+#   config   the same, for lines anywhere in the rendered YAML
 #   path     the log file in the task, replaced by `input`
 #   tag      for FireLens, which adds the input itself: the records' tag
 #   records  what each plugin has to get, from all its outputs together. A line
 #            break at the end of a value does not count. With `date`, the time of
-#            the record counts too, in whole seconds
+#            the record counts too, in whole seconds. Other plugins may get none,
+#            except `null`
 #
 # For "review" and "diagnose", `finds` is what the answer has to say. A person or
 # a second assistant judges that.
@@ -27,8 +29,7 @@ become the time of the record and doesn't have to stay in it as a field. We run
 AWS for Fluent Bit 3.2.0. Write the module block.
 '''
 path = "/var/log/app/app.log"
-config = [
-  'name: "?cloudwatch_logs',
+outputs.cloudwatch_logs = [
   'region: "?eu-west-1',
   'log_group_name: "?/acme/orders',
   'log_stream_prefix: "?app-',
@@ -56,7 +57,8 @@ time. We start Fluent Bit 4.2.2 ourselves, on EC2, and can use either
 configuration format. Write the module block.
 '''
 path = "/var/log/app/app.log"
-config = ['name: "?s3', 'bucket: "?acme-logs', 'name: "?cloudwatch_logs', 'log_group_name: "?/acme/errors']
+outputs.s3 = ['region: "?eu-west-1', 'bucket: "?acme-logs']
+outputs.cloudwatch_logs = ['region: "?eu-west-1', 'log_group_name: "?/acme/errors', 'log_stream_prefix: "?app-']
 input = '''
 {"level":"info","msg":"a"}
 {"level":"error","msg":"b"}
@@ -77,7 +79,7 @@ domain accepts no document types. We run Fluent Bit 4.2.2. Write the module
 block.
 '''
 path = "/var/log/app/app.log"
-config = ['name: "?opensearch', 'host: "?search.example.com', 'tls: "?(on|true)', 'suppress_type_name: "?(on|true)', 'index: "?app-logs', 'port: "?443']
+outputs.opensearch = ['host: "?search.example.com', 'tls: "?(on|true)', 'suppress_type_name: "?(on|true)', 'index: "?app-logs', 'port: "?443']
 input = '''
 Exception in thread "main" java.lang.IllegalStateException: broken
 	at com.example.App.run(App.java:10)
@@ -103,7 +105,7 @@ environment variable DD_API_KEY. Write the module block for the extra
 configuration that FireLens loads.
 '''
 tag = "app-firelens-0123456789"
-config = ['name: "?datadog', 'apikey: "?\$\{DD_API_KEY\}', 'host: "?http-intake.logs.datadoghq.eu', 'dd_service: "?orders', 'tls: "?(on|true)']
+outputs.datadog = ['apikey: "?\$\{DD_API_KEY\}', 'host: "?http-intake.logs.datadoghq.eu', 'dd_service: "?orders', 'tls: "?(on|true)']
 input = '''
 {"log":"{\"level\":\"info\",\"msg\":\"a\"}","container_id":"abc","container_name":"app","source":"stdout"}
 '''
@@ -125,7 +127,7 @@ The token is in the environment variable LOG_TOKEN. We run Fluent Bit 4.2.2.
 Write the module block.
 '''
 path = "/var/log/app/access.log"
-config = ['name: "?http', 'host: "?logs.example.com', 'uri: "?/ingest', 'port: "?443', 'tls: "?(on|true)', 'format: "?json_lines', 'header: .*"Authorization:? Bearer \$\{LOG_TOKEN\}".*']
+outputs.http = ['host: "?logs.example.com', 'uri: "?/ingest', 'port: "?443', 'tls: "?(on|true)', 'format: "?json_lines', 'header: .*"Authorization:? Bearer \$\{LOG_TOKEN\}".*']
 input = '''
 10.0.0.1 [02/Jan/2026:03:04:05 +0000] "GET /orders" 200 12
 10.0.0.2 [02/Jan/2026:03:04:06 +0000] "GET /health" 200 1
@@ -152,8 +154,9 @@ config = [
   'storage.path: "?/var/fluent-bit(/.*)?',
   'storage.type: "?filesystem',
   'db: "?/var/fluent-bit/.+',
+]
+outputs.kinesis_firehose = [
   'retry_limit: "?(no_limits|no_retry_limit|false)',
-  'name: "?kinesis_firehose',
   'delivery_stream: "?audit',
   'region: "?eu-west-1',
 ]

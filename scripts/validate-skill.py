@@ -281,8 +281,9 @@ def value(text):
 
 
 def tables(path):
-    """Rows of the settings tables: (line, heading, first column's title, cells)."""
-    heading, title, found = "", None, []
+    """Rows of the settings tables: (line, heading, first column's title, cells,
+    default). The default is None if the table has no column for it."""
+    heading, title, column, found = "", None, None, []
     for number, line in prose(path):
         if line.startswith("#"):
             heading, title = line, None
@@ -292,8 +293,10 @@ def tables(path):
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
             if title is None:
                 title = cells[0]
+                column = next((n for n, cell in enumerate(cells) if cell.lower() == "default"), None)
             elif re.fullmatch(r"((Input|Filter|Output|Service) s|S)etting", title) and not set(cells[0]) <= set("-: "):
-                found.append((number, heading, title, cells))
+                default = None if column is None else "".join(cells[column : column + 1])
+                found.append((number, heading, title, cells, default))
     return found
 
 
@@ -315,7 +318,7 @@ def check_tables():
                         problem(f"{name_of(path)}:{number}", f"Fluent Bit has no `{m[1]}` in {kind}")
                     elif (m[1] in known[0]) == newer:
                         problem(f"{name_of(path)}:{number}", f"`{m[1]}` is {'' if newer else 'not '}in {IMAGES[0]}")
-        for number, heading, title, cells in tables(path):
+        for number, heading, title, cells, written in tables(path):
             where = f"{name_of(path)}:{number}"
             names = re.findall(r"`([^`]+)`", cells[0])
             newer = "+)" in cells[0]
@@ -341,9 +344,9 @@ def check_tables():
                     problem(where, f"`{name}` also exists in {IMAGES[0]}")
                 elif not newer and name not in have[0]:
                     problem(where, f"`{name}` doesn't exist in {IMAGES[0]}; say which version has it")
-                elif len(cells) > 2:
+                elif written is not None:
                     # "`1`" or "`1`, 5.x: `3`", and "varies" for a shared setting
-                    first, _, second = cells[1].partition("5.x:")
+                    first, _, second = written.partition("5.x:")
                     for text, version, image in ((first.strip(" ,"), have[0], IMAGES[0]), (second or first.strip(" ,"), have[1], IMAGES[1])):
                         if name not in version:
                             continue
@@ -634,12 +637,17 @@ def check_cases(cases):
 # --- trial -------------------------------------------------------------------
 
 
+def outputs(config):
+    """The outputs in `config`: (plugin, its lines)."""
+    blocks = re.split(r"(?mi)^(?=    - name: )", config.partition("\n  outputs:\n")[2])[1:]
+    return [(re.match(r"    - name: [\"']?([\w-]+)", block, re.I)[1].lower(), block) for block in blocks]
+
+
 def to_files(config):
     """Let every output write to /out/<plugin>-<n>, so its records can be read."""
-    head, _, tail = config.partition("\n  outputs:\n")
+    head = config.partition("\n  outputs:\n")[0]
     out, count = [], {}
-    for block in re.split(r"(?mi)^(?=    - name: )", tail)[1:]:
-        plugin = re.match(r"    - name: [\"']?([\w-]+)", block, re.I)[1]
+    for plugin, block in outputs(config):
         count[plugin] = count.get(plugin, 0) + 1
         lines, keep = [], False
         for line in block.splitlines()[1:]:
@@ -659,8 +667,7 @@ INCOMPLETE = ("log_key", "body_key", "headers_key", "replace_dots")
 
 def incomplete(config):
     """The settings in `config` that a file as destination would hide."""
-    outputs = config.partition("\n  outputs:\n")[2]
-    found = re.findall(rf"(?mi)^      ({'|'.join(INCOMPLETE)}): (.+)$", outputs)
+    found = re.findall(rf"(?mi)^      ({'|'.join(INCOMPLETE)}): (.+)$", config.partition("\n  outputs:\n")[2])
     # Only this one is on or off. The others hold a field, also one called "false".
     return sorted({name.lower() for name, text in found if name.lower() != "replace_dots" or value(text) != "false"})
 
@@ -711,7 +718,12 @@ def grade(directory):
                 return wrong(f"Terraform can't render it:\n{error[:1500]}")
             folder = folders["answer"]
             config = (folder / "fluent-bit.yaml").read_text()
-            for pattern in task["config"]:
+            # Each output on its own, because the records of one plugin are added up.
+            for plugin, block in outputs(config):
+                for pattern in task["outputs"].get(plugin, []):
+                    if not re.search(rf"^      {pattern}[\"']?$", block, re.I | re.M):
+                        wrong(f"the {plugin} output has nothing like {pattern!r}")
+            for pattern in task.get("config", []):
                 if not re.search(rf"^ *(?:- )?{pattern}[\"']?$", config, re.I | re.M):
                     wrong(f"the configuration has nothing like {pattern!r}")
             for name in incomplete(config):
@@ -739,6 +751,10 @@ def grade(directory):
                 got, want = compare(text, expected)
                 if got != want:
                     wrong(f"{plugin} got {got}, not {want}")
+            # Another output is fine for lines that aren't in the task, such as broken JSON.
+            others = {p.name.rpartition("-")[0] for p in out.iterdir() if p.stat().st_size}
+            for plugin in sorted(others - task["records"].keys() - {"null"}):
+                wrong(f"also sends records to {plugin}")
 
     in_parallel(one, [(task,) for task in tasks])
     return f"{len(tasks) - len(failed)} of {len(tasks)} configurations are right"

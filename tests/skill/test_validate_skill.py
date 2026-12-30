@@ -143,7 +143,7 @@ class CheckerTest(unittest.TestCase):
         self.write(
             "references/inputs.md",
             TABLE + "| `read_from_head` | `off` | |\n| `buffer_max_size` | `32k` | |\n| `db`, `path` | none | |\n"
-            "\n| Input setting | Default |\n|---|---|\n| `mem_buf_limit` | |\n"
+            "\n| Input setting | Default |\n|---|---|\n| `mem_buf_limit` | `0` |\n"
             "\n| Service setting | Default |\n|---|---|\n| `storage.metrics` | |\n",
         )
         self.write(
@@ -185,6 +185,15 @@ class CheckerTest(unittest.TestCase):
             *["the default of `tls.verify_hostname` is 'off'"] * 2,  # one for each version
             "the default of `net.io_timeout` differs per plugin in fluent/fluent-bit",
         )
+
+    def test_wrong_default_in_the_last_column(self):
+        self.write(
+            "references/delivery.md",
+            "| Output setting | Default |\n|---|---|\n| `tls.verify_hostname` | `on` |\n"
+            "\n| Output setting | What it does | Default |\n|---|---|---|\n| `tls.verify_hostname` | `off` | `on` |\n"
+            "\n| Output setting | What it does |\n|---|---|\n| `tls.verify_hostname` | Checks the name |\n",
+        )
+        self.expect(check.check_tables, *["the default of `tls.verify_hostname` is 'off'"] * 4)  # two tables, two versions
 
     def test_same_value(self):
         for one, two in (("`On`", "true"), ("True", "on"), ("None", None), ("32K", "32768"), ("1MB", "1048576"), ("1.0", "1")):
@@ -306,7 +315,7 @@ class CheckerTest(unittest.TestCase):
         (answers / "2.hcl").write_text((answers / "2.hcl").read_text().replace('{ key = "bucket"', '{ key = "log_key", value = "msg" },\n{ key = "bucket"'))
         (answers / "5.hcl").write_text((answers / "5.hcl").read_text().replace("(?<time>", "(?:"))
         (answers / "3.hcl").unlink()
-        self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 2: `log_key`", "task 4: datadog got", "task 6: the configuration has nothing like", "task 5: http got", "task 3: no module block")
+        self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 2: `log_key`", "task 4: datadog got", "task 6: the kinesis_firehose output has nothing like", "task 5: http got", "task 3: no module block")
 
     def test_trial_with_answers_that_are_almost_right(self):
         answers = check.SKILL / "answers"
@@ -325,9 +334,26 @@ class CheckerTest(unittest.TestCase):
         (answers / "6.hcl").write_text((ROOT / "tests/skill/answers/6.hcl").read_text())
         self.expect(
             lambda: check.grade(answers),
-            "task 1: the configuration has nothing like", "task 2: `log_key`", "task 3: the configuration has nothing like",
-            "task 4: has an input", "task 4: has no classic files", "task 5: the configuration has nothing like",
+            "task 1: the cloudwatch_logs output has nothing like", "task 2: `log_key`", "task 3: the opensearch output has nothing like",
+            "task 4: has an input", "task 4: has no classic files", "task 5: the http output has nothing like",
         )  # fmt: skip
+
+    def test_trial_with_one_wrong_destination(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        for path in (ROOT / "tests/skill/answers").glob("*.hcl"):
+            (answers / path.name).write_text(path.read_text())
+        text = (answers / "2.hcl").read_text()
+        extra = '{ name = "http", alias = "copy", extra_properties = [{ key = "host", value = "logs.example.com" }] },\n    '
+        for wrong, message in (
+            # The first of the two s3 outputs, for the errors.
+            (text.replace('"acme-logs"', '"wrong-bucket"', 1), "task 2: the s3 output has nothing like 'bucket"),
+            (text.replace('"eu-west-1"', '"eu-west-2"', 1), "task 2: the cloudwatch_logs output has nothing like 'region"),
+            (text.replace('"archive-errors"]', '"archive-errors", "copy"]').replace("outputs_ = [\n    ", "outputs_ = [\n    " + extra), "task 2: also sends records to http"),
+        ):  # fmt: skip
+            self.assertNotEqual(wrong, text)
+            (answers / "2.hcl").write_text(wrong)
+            self.expect(lambda: check.grade(answers), message)
 
 
 if __name__ == "__main__":
