@@ -8,21 +8,21 @@ Global Fluent Bit engine settings. At most one entry.
 
 ```hcl
 variable "service" {
-  type = optional(object({
-    flush        = optional(string, "1")
-    grace        = optional(number, 5)
+  type = object({
+    flush        = optional(string)
+    grace        = optional(number)
     log_level    = optional(string, "info")
     log_file     = optional(string)
     http_server  = optional(string)
-    http_listen  = optional(string, "0.0.0.0")
-    http_port    = optional(number, 2020)
+    http_listen  = optional(string)
+    http_port    = optional(number)
     parsers_file = optional(string)
     storage_path = optional(string)
     extra_properties = optional(list(object({
       key   = string
       value = string
     })), [])
-  }))
+  })
   default     = null
   description = <<-EOT
     Fluent Bit SERVICE section. Controls global engine behavior.

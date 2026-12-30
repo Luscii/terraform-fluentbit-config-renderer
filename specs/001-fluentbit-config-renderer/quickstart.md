@@ -27,6 +27,16 @@ module "fluentbit_config" {
     }
   ]
 
+  # The parser that the input names
+  parsers = [
+    {
+      name        = "docker"
+      format      = "json"
+      time_key    = "time"
+      time_format = "%Y-%m-%dT%H:%M:%S.%L%z"
+    }
+  ]
+
   outputs_ = [
     {
       name  = "cloudwatch_logs"
@@ -50,6 +60,11 @@ output "classic_config" {
   value = module.fluentbit_config.classic_config
 }
 
+# The parsers for the classic format, which needs them in a file of their own
+output "classic_parsers_config" {
+  value = module.fluentbit_config.classic_parsers_config
+}
+
 # YAML format
 output "yaml_config" {
   value = module.fluentbit_config.yaml_config
@@ -57,6 +72,8 @@ output "yaml_config" {
 ```
 
 ## Expected Classic Output
+
+`classic_config`:
 
 ```ini
 [SERVICE]
@@ -83,6 +100,16 @@ output "yaml_config" {
     auto_create_group true
 ```
 
+`classic_parsers_config`:
+
+```ini
+[PARSER]
+    Name        docker
+    Format      json
+    Time_Key    time
+    Time_Format %Y-%m-%dT%H:%M:%S.%L%z
+```
+
 ## Expected YAML Output
 
 ```yaml
@@ -92,6 +119,11 @@ service:
   HTTP_Server: "On"
   HTTP_Listen: "0.0.0.0"
   HTTP_Port: "2020"
+parsers:
+  - Name: "docker"
+    Format: "json"
+    Time_Key: "time"
+    Time_Format: "%Y-%m-%dT%H:%M:%S.%L%z"
 pipeline:
   inputs:
     - Name: "tail"
@@ -109,7 +141,7 @@ pipeline:
       auto_create_group: "true"
 ```
 
-## With Parsers (Separate File)
+## With More Parsers
 
 ```hcl
 module "fluentbit_config" {
@@ -170,5 +202,10 @@ terraform apply
 
 # Verify the rendered config
 terraform output -raw classic_config > fluent-bit.conf
+terraform output -raw classic_parsers_config > parsers.conf
 terraform output -raw yaml_config > fluent-bit.yaml
+
+# Start Fluent Bit with one of the formats
+fluent-bit -R parsers.conf -c fluent-bit.conf
+fluent-bit -c fluent-bit.yaml
 ```
