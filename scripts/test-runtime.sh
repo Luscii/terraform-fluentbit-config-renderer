@@ -4,7 +4,7 @@
 # Every directory in tests/runtime/ is a case:
 #   case.tfvars     module input; the tail input reads /case/input.log
 #   input.log       log lines fed to Fluent Bit
-#   expected.jsonl  records Fluent Bit must emit on stdout, in order
+#   expected.jsonl  records Fluent Bit must emit on stdout, in order; at least one
 #
 #   firelens.conf   optional: makes it an ECS case (see below)
 #   yaml-only       optional: the case uses processors or routes, which classic
@@ -114,11 +114,10 @@ run_case() { # case format image result-file
     return 0
   fi
 
-  want="$(grep -c . "$expected" || true)" # grep fails when it counts 0
+  want="$(grep -c . "$expected")"
   while [ "$waited" -lt "$TIMEOUT_SECONDS" ]; do
     docker logs "$id" >"$log" 2>&1
-    # Without expected records, watch for the full timeout: none may arrive.
-    [ "$want" -eq 0 ] || [ "$(grep -c '^{' "$log" || true)" -lt "$want" ] || break
+    [ "$(grep -c '^{' "$log" || true)" -lt "$want" ] || break
     [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || break
     sleep 1
     waited=$((waited + 1))
@@ -134,7 +133,9 @@ run_case() { # case format image result-file
   normalize "$keep_date" <"$expected" >"$result.expected"
   { grep '^{' "$log" || true; } | normalize "$keep_date" >"$result.actual"
 
-  ! grep -qE '\[ ?error\]' "$log" || reason="${reason:+$reason; }Fluent Bit logged an error"
+  # Only Fluent Bit's own messages: a record can contain "[error]" too.
+  grep -v '^{' "$log" >"$result.messages" || true
+  ! grep -qE '\[ ?error\]' "$result.messages" || reason="${reason:+$reason; }Fluent Bit logged an error"
   diff -u "$result.expected" "$result.actual" >"$result.diff" || reason="${reason:+$reason; }records differ"
   if [ -n "$reason" ]; then echo "FAIL $reason" >"$result"; else echo "PASS" >"$result"; fi
 }
@@ -144,6 +145,14 @@ if [ "$#" -gt 0 ]; then
 else
   CASES="$(cd "$CASES_DIR" && for d in */; do echo "${d%/}"; done)"
 fi
+
+# Without an expected record, a case also passes when Fluent Bit reads nothing.
+for case in $CASES; do
+  if ! grep -q . "$CASES_DIR/$case/expected.jsonl"; then
+    echo "$case: expected.jsonl needs at least one record. To test that records are dropped, add a line that is kept." >&2
+    exit 1
+  fi
+done
 
 result_file() { # case format image
   echo "$WORK/$1/result.$2.$(echo "$3" | tr '/:' '__')"
@@ -199,7 +208,7 @@ while read -r case format image; do
   else
     # The first two lines of the diff only name temp files.
     sed '1,2d; s/^/    /' "$result.diff" 2>/dev/null || true
-    { grep -E '\[ ?(error|warn)\]' "$result.log" 2>/dev/null || true; } | head -5 | sed 's/^/    /'
+    { grep -E '\[ ?(error|warn)\]' "$result.messages" 2>/dev/null || true; } | head -5 | sed 's/^/    /'
   fi
 done <<<"$RUNS"
 

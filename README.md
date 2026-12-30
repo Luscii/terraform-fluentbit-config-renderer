@@ -204,7 +204,7 @@ To test your own configuration, add a directory to [tests/runtime](./tests/runti
 |---|---|
 | `case.tfvars` | The module input. The `tail` input reads `/case/input.log`; the output is `stdout` with `Format` set to `json_lines`. |
 | `input.log` | The log lines to send |
-| `expected.jsonl` | The records that should come out, in order. Include `date` only if the case is about time parsing. |
+| `expected.jsonl` | The records that should come out, in order. At least one, otherwise the case also passes when nothing is read. Include `date` only if the case is about time parsing. |
 
 If the case uses processors or routes, add an empty file named `yaml-only`. To show which output received a record, let each output add a field `output` with a processor, as in [routes](./tests/runtime/routes/case.tfvars). The records are then compared per output.
 
