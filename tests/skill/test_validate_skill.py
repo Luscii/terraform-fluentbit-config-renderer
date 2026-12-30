@@ -1,0 +1,217 @@
+"""Tests of scripts/validate-skill.py: a correct skill passes, and one mistake
+for each check fails (SC-004).
+
+    python3 -m unittest discover tests/skill
+"""
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("validate_skill", ROOT / "scripts/validate-skill.py")
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+
+FRONTMATTER = "---\nname: luscii-config-renderer\ndescription: >-\n  Renders Fluent Bit\n  configuration.\n---\n"
+TABLE = "\n## `tail`\n\n| Setting | Default | What it does |\n|---|---|---|\n"
+MODULE = """
+```hcl
+module "logs" {
+  source  = "registry.connectstudios.com/luscii/config-renderer/fluentbit"
+  version = "1.0.0"
+
+  inputs = [{ name = "dummy" }]
+  outputs_ = [{ name = "cloudwatch_logs", extra_properties = [
+    { key = "region", value = "eu-west-1" },
+    { key = "log_group_name", value = "/acme/app" },
+    { key = "log_stream_prefix", value = "app-" },
+  ] }]
+}
+```
+"""
+
+
+class CheckerTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        check.SKILL = Path(temporary.name)
+        check.problems.clear()
+        self.write("SKILL.md", FRONTMATTER + "Use it.\n")
+
+    def write(self, name, text):
+        path = check.SKILL / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+
+    def expect(self, function, *messages):
+        """The check finds exactly these problems."""
+        check.problems.clear()
+        function()
+        found = "\n".join(check.problems)
+        self.assertEqual(len(check.problems), len(messages), found)
+        for message in messages:
+            self.assertIn(message, found)
+
+    # files
+
+    def test_files(self):
+        self.write("references/inputs.md", "[back](../SKILL.md#top) [docs](https://example.com)\n")
+        self.expect(check.check_files)
+
+    def test_no_skill(self):
+        (check.SKILL / "SKILL.md").unlink()
+        self.expect(check.check_files, "doesn't exist")
+
+    def test_other_file(self):
+        self.write("references/script.sh", "")
+        self.expect(check.check_files, "only allows")
+
+    def test_file_too_large(self):
+        self.write("references/a.md", "x" * (64 * 1024 + 1))
+        self.expect(check.check_files, "the registry allows 65536")
+
+    def test_skill_too_large(self):
+        for name in "abcde":
+            self.write(f"references/{name}.md", "x" * 60 * 1024)
+        self.expect(check.check_files, "the registry allows 262144")
+
+    def test_too_many_files(self):
+        for number in range(20):
+            self.write(f"references/{number}.md", "")
+        self.expect(check.check_files, "21 files")
+
+    def test_links(self):
+        self.write("references/a.md", "[a](missing.md) [b](../../README.md)\n")
+        self.expect(check.check_files, "link missing.md", "link ../../README.md")
+
+    def test_frontmatter(self):
+        self.write("SKILL.md", f"---\nname: other\ndescription: {'x' * 1025}\nhooks: x\n---\n")
+        self.expect(check.check_files, "name has to be", "1 to 1024", "doesn't allow hooks")
+
+    # interface and coverage
+
+    def test_interface(self):
+        names = {n for v, attributes in check.variables().items() for n in [v, *attributes]}
+        self.assertLessEqual({"outputs_", "extra_properties", "storage_type", "routes", "condition", "values"}, names)
+        self.write("references/a.md", " ".join(f"`{n}`" for n in names))
+        self.expect(check.check_interface)
+        self.write("references/a.md", " ".join(f"`{n}`" for n in names - {"mem_buf_limit"}) + " mem_buf_limit")
+        self.expect(check.check_interface, "`mem_buf_limit` of the input inputs")
+
+    def test_coverage(self):
+        pages = check.coverage()
+        self.assertGreater(len(pages), 150)
+        texts = {}
+        for file, page in pages:
+            url = check.DOCS + page.replace("pipeline/", "data-pipeline/", 1) if page.startswith("pipeline/") else check.DOCS + page
+            texts.setdefault(file, []).append(f"[x]({url})")
+        for file, links in texts.items():
+            self.write(file if file == "SKILL.md" else f"references/{file}", "\n".join(links))
+        self.expect(check.check_coverage)
+        self.write("references/filters.md", "\n".join(l for l in texts["filters.md"] if not l.endswith("/grep)")))
+        self.expect(check.check_coverage, "filters/grep")
+
+    # tables
+
+    def test_tables(self):
+        self.write(
+            "references/inputs.md",
+            TABLE + "| `read_from_head` | `off` | |\n| `buffer_max_size` | `32k` | |\n| `db`, `path` | none | |\n"
+            "\n| Input setting | Default |\n|---|---|\n| `mem_buf_limit` | |\n"
+            "\n| Service setting | Default |\n|---|---|\n| `storage.metrics` | |\n",
+        )
+        self.write("references/outputs.md", "| Output setting | |\n|---|---|\n| `throttle` (5.1+) | |\n")
+        self.expect(check.check_tables)
+
+    def test_no_tables(self):
+        self.expect(check.check_tables, "has no tables with settings")
+
+    def test_wrong_tables(self):
+        self.write(
+            "references/inputs.md",
+            TABLE + "| `read_from_head` | `on` | |\n| `from_head` | | |\n\n## `tails`\n\n## `fluentbit_logs`\n"
+            "\n| Service setting | |\n|---|---|\n| `storage.metric` | |\n",
+        )
+        self.write("references/outputs.md", "| Output setting | |\n|---|---|\n| `throttle` | |\n| `retry_limit` (5.1+) | |\n")
+        self.expect(
+            check.check_tables,
+            *["the default of `read_from_head`"] * 2,  # one for each version
+            "`from_head` doesn't exist",
+            "no `tails` in inputs",
+            "`fluentbit_logs` is not in",
+            "`storage.metric` isn't a service setting",
+            "`throttle` doesn't exist in amazon/aws-for-fluent-bit",
+            "`retry_limit` also exists",
+        )
+
+    # examples
+
+    def test_examples(self):
+        self.write("references/a.md", MODULE + '\n```hcl wrong\nfilters = [{ name = "nope" }]\n```\n\n```hcl other\nresource "x" "y" {}\n```\n')
+        self.write("references/b.md", '```hcl 5.x\noutputs_ = [{ name = "null", extra_properties = [{ key = "throttle", value = "true" }] }]\n```\n')
+        self.expect(check.check_examples)
+
+    def test_wrong_examples(self):
+        bad = 'filters = [{ name = "grep", extra_properties = [{ key = "%s", value = "log x" }] }]'
+        self.write(
+            "references/a.md",
+            f"```hcl\n{bad % 'regexp'}\n```\n\n```hcl\ninputs=[]\n```\n\n```hcl\nlocals {{}}\n```\n\n```hcl typo\n```\n",
+        )
+        # The first one: two versions, two formats.
+        self.expect(check.check_examples, *["unknown configuration property 'regexp'"] * 4, "formatted", "isn't about this module", "unknown kind")
+
+    def test_example_that_terraform_refuses(self):
+        self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')
+        self.expect(check.check_examples, "Terraform can't render")
+
+    # warnings
+
+    def test_warnings(self):
+        case = {"config": 'filters = [{ name = "grep", extra_properties = [{ key = "exclude", value = "log a" }] }]', "input": "a\nb\n"}
+        right = {**case, "records": [{"log": "b"}], "log": ""}
+        self.expect(lambda: check.check_cases({"right": right}))
+        self.expect(
+            lambda: check.check_cases({"records": {**right, "records": [{"log": "a"}]}, "log": {**right, "log": "x"}, "starts": {**right, "starts": False}}),
+            *["the records are"] * 2, *["doesn't log 'x'"] * 2, *["keeps running"] * 2,
+        )  # fmt: skip
+
+    # trial
+
+    def test_records_in_any_order(self):
+        one, two = {"log": "a"}, {"log": "b"}
+        self.assertEqual(check.comparable([one, two], False), check.comparable([two, one], False))
+        self.assertNotEqual(check.comparable([one, one], False), check.comparable([one], False))
+
+    def test_answer_with_a_comment_after_the_version(self):
+        answer = f'module "logs" {{\n  source  = "{check.MODULE_SOURCE}"\n  version = "1.0.0" # the newest\n}}\n'
+        self.assertNotIn("version", check.as_module("answer", answer))
+
+    def test_answer_for_the_test(self):
+        config = (
+            "pipeline:\n  inputs:\n    - name: tail\n      path: \"/logs/app.log*\"\n      storage.type: filesystem\n"
+            "  filters:\n    - name: rewrite_tag\n      emitter_storage.type: filesystem\n  outputs:\n"
+        )
+        changed = check.for_test(config, {"path": "/logs/app.log"})
+        self.assertIn("path: /case/input.log\n", changed)
+        self.assertNotIn("storage.type", changed)
+
+    def test_trial(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        for path in (ROOT / "tests/skill/answers").glob("*.hcl"):
+            (answers / path.name).write_text(path.read_text())
+        self.expect(lambda: check.grade(answers))
+        (answers / "1.hcl").write_text((answers / "1.hcl").read_text().replace("level debug", "level info"))
+        (answers / "4.hcl").write_text((answers / "4.hcl").read_text().replace("reserve_data", "preserve_key"))
+        (answers / "6.hcl").write_text((answers / "6.hcl").read_text().replace("no_limits", "3"))
+        (answers / "5.hcl").unlink()
+        self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 4: datadog got", "task 6: the configuration has nothing like", "task 5: no module block")
+
+
+if __name__ == "__main__":
+    unittest.main()
