@@ -645,6 +645,28 @@ input = "a\n"
 starts = false
 log = "Either 'log_stream_name' or 'log_stream_prefix' is required"
 
+[[case]]
+id = "opensearch-update-without-id"
+file = "outputs.md"
+mentions = ["`update` and `upsert` need", "`id_key`", "`generate_id`"]
+config = 'outputs_ = [{ name = "opensearch", extra_properties = [{ key = "write_operation", value = "update" }] }]'
+input = "a\n"
+starts = false
+log = "id_key or generate_id must be set"
+
+[[case]]
+id = "opensearch-index-without-id"
+file = "outputs.md"
+mentions = ["`create` and `index` don't"]
+config = '''
+outputs_ = [
+  { name = "stdout", extra_properties = [{ key = "format", value = "json_lines" }] },
+  { name = "opensearch", extra_properties = [{ key = "write_operation", value = "index" }] },
+]
+'''
+input = "a\n"
+records = [{ log = "a" }]
+
 # --- delivery.md --------------------------------------------------------------
 
 [[case]]

@@ -249,7 +249,8 @@ outputs_ = [
 | `trace_error` | `false` | Logs why OpenSearch refused a record. |
 | `buffer_size` | `512k` | Room for the answer. Too small hides errors. |
 | `compress` | none | `gzip`. |
-| `write_operation` | `create` | `index`, `update` or `upsert` need an id. |
+| `write_operation` | `create` | Or `index`, `update` or `upsert`. `update` and `upsert` need `id_key` or `generate_id`, or Fluent Bit doesn't start. `create` and `index` don't. |
+| `id_key` | none | Field with the id of the record, such as `$id`. |
 | `generate_id` | `false` | Makes an id, so that a retry doesn't store a record twice. |
 
 - **OpenSearch refuses a record when a field has another type than before**: first a number, now text. Fluent Bit tries it again until
