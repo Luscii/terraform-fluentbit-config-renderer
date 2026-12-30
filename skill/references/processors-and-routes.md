@@ -278,6 +278,8 @@ The module also checks that:
 
 - each input with routes has one route with `default = true` and no condition. Use an output `null` to drop records;
 - each name in `outputs` is the `alias` of one output, and isn't also the plugin name of another, or the name Fluent Bit gives it: `<plugin>.<index>`, such as `stdout.0`;
+- an input with routes has an `alias` that no other input has. Only when no other input has the same plugin can it do without, as
+  in the example. Otherwise 4.2.2 gives the routes to the first input with that plugin, such as the first of two `tail` inputs;
 - there are at least two outputs, or two inputs. With one of each, 4.2.2 ignores the routes.
 
 ## Used less
