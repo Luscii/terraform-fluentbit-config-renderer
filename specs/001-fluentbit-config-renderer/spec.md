@@ -197,15 +197,12 @@ asserting each section renders correctly and independently.
   section variable for plugin-specific settings not covered by
   typed attributes.
 - **FR-011**: Rendered configuration outputs (both classic and YAML)
-  MUST be validated against the Fluent Bit binary's built-in
-  validation mode to confirm syntactic correctness. Validation MUST
-  run via Docker with pinned image versions, by starting Fluent Bit
-  and comparing the records it emits with the expected ones
-  (`scripts/test-runtime.sh`); `--dry-run` alone is not enough,
-  because Fluent Bit 4.x accepts broken parsers there. It SHOULD
-  be integrated into the Terraform test suite where feasible. Where
-  test integration is not practical, it MUST be integrated into the
-  CI/CD pipeline as a mandatory gate. An invalid rendered
+  MUST be validated in Fluent Bit itself to confirm that they work.
+  Validation MUST run via Docker with pinned image versions, by
+  starting Fluent Bit and comparing the records it emits with the
+  expected ones (`scripts/test-runtime.sh`); `--dry-run` alone is not enough,
+  because Fluent Bit 4.x accepts broken parsers there. It MUST run in
+  the CI/CD pipeline as a mandatory gate. An invalid rendered
   configuration MUST NOT be considered a passing build.
 
 ### Key Entities
