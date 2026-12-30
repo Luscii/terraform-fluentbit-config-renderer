@@ -194,6 +194,9 @@ If the output is in the log driver's `options`, use `secretOptions` there: `{ na
 - **Stack traces arrive line by line.** Use the same filter, with `multiline.parser`.
 - **Records lose `container_name` and `ecs_cluster`.** The `parser` filter needs `reserve_data`.
 - **When Fluent Bit stops, the task stops**, if it is `essential`. That is right: otherwise the application runs on without logs.
+- **A file can't be read from S3, and the exit code is still 0** (tested). The log router stops and the task with it, so no unfiltered line gets
+  through. But it looks like a normal stop, and an alarm on exit codes misses it. Only the log router's own log says why, with `level=fatal`
+  and `Cannot download`. Keep that log with `awslogs`, and set the alarm on `level=fatal`.
 - **Fluent Bit is killed for memory.** Raise `memoryReservation` of the log router. ECS makes the input itself, and since agent 1.89.0 with a
   `mem_buf_limit` of half that number (25 MB without a reservation or `memory`; from the agent's source). Older agents set no limit. An input that you
   add needs its own `mem_buf_limit`.

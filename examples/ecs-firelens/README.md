@@ -13,6 +13,7 @@ Things to keep when you copy this:
 - **The `init-` image.** The normal image ignores the `aws_fluent_bit_init_s3_*` variables, without an error.
 - **Classic format.** The init image can't load YAML.
 - **`FLUENT_BIT_CONFIG_HASH`.** The files are only read at startup. The hash changes the task definition when the configuration changes, so your next deployment picks it up.
+- **The log router's own log**, in `awslogs`. If the init image can't read a file from S3, the task stops, but with exit code 0. Only this log says why, with `level=fatal`. Set an alarm on that, not on the exit code.
 
 ### Rolling back
 
