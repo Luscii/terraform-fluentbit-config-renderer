@@ -33,7 +33,7 @@ jobs:
         uses: hashicorp/setup-terraform@v3
       - name: Terraform format
         id: tf-fmt
-        run: terraform -chdir=${{inputs.terraform_directory}} fmt -check
+        run: terraform -chdir=${{inputs.terraform_directory}} fmt -check -recursive
         continue-on-error: true
       - name: Terraform init
         id: tf-init
@@ -72,3 +72,38 @@ jobs:
           output_format: cli
           output_file_path: console
           config_file: .checkov-config.yml
+
+      # The steps above continue on error so results are always published.
+      # Without this step a failing test would still give a green check.
+      - name: Fail on format or test errors
+        if: ${{ !cancelled() && (steps.tf-fmt.outcome != 'success' || steps.tf-test.outcome != 'success') }}
+        run: |
+          echo "fmt: ${{ steps.tf-fmt.outcome }}, test: ${{ steps.tf-test.outcome }}"
+          exit 1
+
+  # Runs the rendered configuration in real Fluent Bit containers. The same
+  # scripts run locally; the image versions are pinned in the scripts.
+  fluent-bit:
+    name: Fluent Bit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read # for actions/checkout to fetch code
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false # the scripts read raw terraform output
+      - name: Terraform init
+        run: terraform init -backend=false -input=false
+      - name: Send log lines through Fluent Bit
+        run: ./scripts/test-runtime.sh
+      - name: Validate the examples
+        run: ./scripts/validate-examples.sh
