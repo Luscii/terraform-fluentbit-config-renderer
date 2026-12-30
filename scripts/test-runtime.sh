@@ -104,11 +104,15 @@ run_case() { # case format image result-file
     return 0
   fi
 
-  want="$(grep -c . "$expected")"
+  want="$(grep -c . "$expected" || true)" # grep fails when it counts 0
   while [ "$waited" -lt "$TIMEOUT_SECONDS" ]; do
     docker logs "$id" >"$log" 2>&1
-    [ "$(grep -c '^{' "$log" || true)" -lt "$want" ] || break
-    [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || break
+    # Without expected records, watch for the full timeout: none may arrive.
+    [ "$want" -eq 0 ] || [ "$(grep -c '^{' "$log" || true)" -lt "$want" ] || break
+    if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]; then
+      reason="Fluent Bit stopped"
+      break
+    fi
     sleep 1
     waited=$((waited + 1))
   done
@@ -121,7 +125,7 @@ run_case() { # case format image result-file
   normalize "$keep_date" <"$expected" >"$result.expected"
   { grep '^{' "$log" || true; } | normalize "$keep_date" >"$result.actual"
 
-  ! grep -qE '\[ ?error\]' "$log" || reason="Fluent Bit logged an error"
+  ! grep -qE '\[ ?error\]' "$log" || reason="${reason:+$reason; }Fluent Bit logged an error"
   diff -u "$result.expected" "$result.actual" >"$result.diff" || reason="${reason:+$reason; }records differ"
   if [ -n "$reason" ]; then echo "FAIL $reason" >"$result"; else echo "PASS" >"$result"; fi
 }

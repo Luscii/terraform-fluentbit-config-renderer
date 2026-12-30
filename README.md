@@ -133,7 +133,7 @@ terraform test
 ./scripts/validate-examples.sh
 ```
 
-`terraform test` checks the rendered text and the validations. `test-runtime.sh` needs Docker and `jq`. It starts real Fluent Bit containers, feeds them log lines, and compares the records that come out. It takes about ten seconds once the images are downloaded, and CI runs the same scripts on every pull request.
+`terraform test` checks the rendered text and the validations. `test-runtime.sh` needs Docker and `jq`. It starts real Fluent Bit containers, feeds them log lines, and compares the records that come out. It takes about half a minute once the images are downloaded, and CI runs the same scripts on every pull request.
 
 It covers:
 

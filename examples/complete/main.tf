@@ -36,6 +36,7 @@ module "example" {
       extra_properties = [
         { key = "region", value = "eu-west-1" },
         { key = "log_group_name", value = "/ecs/my-app" },
+        { key = "log_stream_prefix", value = "my-app/" },
       ]
     }
   ]
