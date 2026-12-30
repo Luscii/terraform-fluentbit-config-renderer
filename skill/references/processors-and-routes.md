@@ -265,6 +265,13 @@ What goes wrong:
 
 - **Routes don't see what filters do.** They decide before the filters run. A field from the filter `parser` doesn't exist yet,
   so every record takes the default route. Parse in the input (`parser` of `tail`) or in `processors`.
+- **To a filter, the tag of a routed record is the name of its route**, not the tag of the input. With `match = "app.log"`, a filter
+  doesn't change the routed records, without a message, also when it has to remove sensitive data. Better: do it in `processors`
+  of the input. Or use the name of the route as `match`, with one filter for each route. With `*`, a filter sees each record twice.
+- **Records that a filter sends out again follow their tag, not the routes.** For `rewrite_tag`, use the name of the route as `match`,
+  and give the output for the new tag a `match`. Give the outputs in the routes a `match` too, such as the tag of the input: their
+  default `*` also fits the new records. Join lines in the input, because the [`multiline` filter](filters.md#multiline) can lose
+  them here.
 - **A pattern with a mistake in it never matches, without a message.** With `not_regex` it doesn't match
   either. Test each route with a record that has to take it.
 - **A record takes every route whose condition is true.** It goes to several outputs then. The default route only gets
@@ -283,6 +290,7 @@ The module also checks that:
   in the example. Otherwise 4.2.2 gives the routes to the first input with that plugin, such as the first of two `tail` inputs;
 - no `alias` has a `$${VAR}` in it when an input has routes. Fluent Bit fills it in, but doesn't find the input or output
   by it. Use the text itself, or a Terraform variable;
+- each output is in a route when every input has routes, or has a `match` of its own, for records from `rewrite_tag`;
 - there are at least two outputs, or two inputs. With one of each, 4.2.2 ignores the routes.
 
 ## Used less

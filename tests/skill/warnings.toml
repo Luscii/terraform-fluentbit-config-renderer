@@ -702,3 +702,164 @@ filters = [{ name = "modify", extra_properties = [{ key = "set", value = "env x$
 input = "a\n"
 records = [{ log = "a", env = "x" }]
 log = "variable \\$\\{NOT_SET\\} is used but not set"
+
+[[case]]
+id = "filters-see-the-name-of-the-route"
+file = "processors-and-routes.md"
+mentions = ["the name of its route"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [
+  { name = "modify", match = "app", extra_properties = [{ key = "add", value = "by_tag yes" }] },
+  { name = "modify", match = "all", extra_properties = [{ key = "add", value = "by_route yes" }] },
+  { name = "modify", match = "*", extra_properties = [{ key = "add", value = "by_star yes" }] },
+]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "null", match = "none" },
+]
+'''
+input = """
+a
+"""
+records = [
+  { log = "a", by_route = "yes", by_star = "yes", to = "archive" },
+]
+log = ""
+
+[[case]]
+id = "rewrite-tag-ignores-routes"
+file = "processors-and-routes.md"
+mentions = ["rewrite_tag", "follow their tag"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [{ name = "rewrite_tag", match = "all", extra_properties = [{ key = "rule", value = "$log ERROR alerts true" }] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "alerts", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "alerts" }] }] },
+]
+'''
+input = """
+ERROR a
+INFO b
+"""
+records = [
+  { log = "ERROR a", to = "archive" }, { log = "INFO b", to = "archive" },
+  { log = "ERROR a", to = "alerts" },
+  # The copy, because the default match is "*".
+  { log = "ERROR a", to = "archive" },
+]
+log = ""
+
+[[case]]
+id = "filter-sees-routed-records-twice"
+file = "processors-and-routes.md"
+mentions = ["twice"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [{ name = "rewrite_tag", match_regex = "^(all|app)$", extra_properties = [{ key = "rule", value = "$log ERROR alerts true" }] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "alerts", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "alerts" }] }] },
+]
+'''
+input = """
+ERROR a
+"""
+records = [
+  { log = "ERROR a", to = "archive" },
+  { log = "ERROR a", to = "alerts" }, { log = "ERROR a", to = "alerts" },
+]
+log = ""
+
+[[case]]
+id = "multiline-filter-with-routes"
+file = "filters.md"
+mentions = ["the name of the route as its tag"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+multiline_parsers = [{ name = "indented", type = "regex", flush_timeout = "500", rules = [
+  { state = "start_state", regex = "/^\\S/", next_state = "cont" },
+  { state = "cont", regex = "/^\\s/", next_state = "cont" },
+] }]
+filters = [{ name = "multiline", match = "all", extra_properties = [
+  { key = "multiline.key_content", value = "log" },
+  { key = "multiline.parser", value = "indented" },
+] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "all", extra_properties = [{ key = "format", value = "json_lines" }] },
+]
+'''
+input = """
+a
+  b
+"""
+records = [
+  # Not from archive, the output of the route, but from the one that fits the tag "all".
+  { log = "a\n  b" },
+]
+log = ""
+
+[[case]]
+id = "joined-lines-inside-json"
+file = "parsers.md"
+mentions = ["key_content", "docker_json"]
+config = '''
+inputs = [for name in ["both", "none"] : {
+  name             = "tail"
+  tag              = name
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }, { key = "multiline.parser", value = name }]
+}]
+parsers = [{ name = "docker_json", format = "json" }]
+multiline_parsers = [for name in ["both", "none"] : {
+  name = name, type = "regex", flush_timeout = "500"
+  parser      = name == "both" ? "docker_json" : null
+  key_content = name == "both" ? "log" : null
+  rules = [
+    { state = "start_state", regex = "/^\\S/", next_state = "cont" },
+    { state = "cont", regex = "/^\\s/", next_state = "cont" },
+  ]
+}]
+outputs_ = [for name in ["both", "none"] : {
+  name             = "stdout"
+  match            = name
+  extra_properties = [{ key = "format", value = "json_lines" }]
+  processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = name }] }]
+}]
+'''
+input = """
+{\"log\":\"a\\n\"}
+{\"log\":\"  b\\n\"}
+"""
+records = [
+  { log = "a\n  b\n", to = "both" },
+  { log = "{\"log\":\"a\\n\"}\n", to = "none" }, { log = "{\"log\":\"  b\\n\"}\n", to = "none" },
+]
+log = ""

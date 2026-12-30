@@ -213,7 +213,7 @@ The filter turns the joined text into fields. Leave it and its parser out to kee
 | Attribute | What it does |
 |---|---|
 | `type` | `regex` with `rules`; or `endswith` or `equal` with `match_string`. |
-| `rules` | `state`, `regex` between slashes, `next_state`. The first `state` must be exactly `start_state`. A later one can hold several: `cont1,cont2`. |
+| `rules` | `state`, `regex` between slashes, `next_state`. After the last slash, only `i`, `m` and `x` can follow. The first `state` must be exactly `start_state`. A later one can hold several: `cont1,cont2`. |
 | `match_string` | For `endswith` and `equal`: text that ends a message, such as `\`. |
 | `flush_timeout` | Milliseconds to wait for a next line. 4 seconds by default (docs). |
 | `key_content` | Field with the text, when the input already delivers fields. |
@@ -221,6 +221,8 @@ The filter turns the joined text into fields. Leave it and its parser out to kee
 
 - **From files, join in `tail`.** For records from FireLens or `forward`, use the
   [`multiline` filter](filters.md#multiline).
+- **If each line is wrapped in JSON, as in Docker's own log files, set both `parser` and `key_content`:** `parser = "docker_json"` (a parser
+  with format `json`) and `key_content = "log"`. Without them, no lines are joined, without a message.
 - **The joined text ends with a line break.** Count on that in a pattern with `$`.
 - `/…/m` lets `.` also match a line break, so that `message` contains the whole trace.
 - The last message only arrives after `flush_timeout`, because Fluent Bit waits for more lines.

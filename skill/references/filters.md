@@ -172,6 +172,8 @@ filters = [
   filter instead.
 - **`java` and `python` start at the exception, so the log line before it stays a separate record.** To keep them together, use
   the rules in [parsers.md](parsers.md#lines-that-belong-together). `java` also only knows names such as `…Exception` or `…Error`.
+- **Don't use it for an input with [routes](processors-and-routes.md#routes).** The joined record gets the name of the route as its tag. If no
+  output matches that, the lines are lost, without a message. Join in the input.
 - Docker only splits lines over 16 KB, so `parser` is usually the mode you need.
 
 ## `nest`
@@ -267,6 +269,7 @@ left. The new tag can use `$0`, `$1` (groups in the pattern), `$TAG` and `$field
 | `emitter_mem_buf_limit` | `10M` | Memory for the new records. |
 
 - **There has to be an output whose `match` fits the new tag.** Otherwise those records are lost, without a message.
+- **When the input has [routes](processors-and-routes.md#routes), `match` has to be the name of a route**, not the tag of the input.
 - **The new tag must not fit the filter's own `match`**, so don't use `*` there. In 4.2.2 those records are lost; 5.2.2
   refuses to change the tag. Both log a warning about an infinite loop.
 - The value has to be text, not a number (docs).

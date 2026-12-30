@@ -118,6 +118,7 @@ filters = [
 | Only lines without a certain field | `grep` with `regex` | Use `exclude` |
 | Never more than a certain number | `throttle` | `print_status` |
 | Records with a new tag | No output fits the tag from `rewrite_tag` | `match` of the outputs |
+| Records of an input with routes, after `multiline` or `rewrite_tag` | They follow their tag, not the routes | [Routes](processors-and-routes.md#routes) |
 | Fields, not records | `parser` without `reserve_data` | Set it to `true` |
 | The last lines before a stop | Not sent in time | [Stopping](delivery.md#stopping) |
 | Lines from before the start | `tail` starts at the end | `read_from_head`, with `db` |
