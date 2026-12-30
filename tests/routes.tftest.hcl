@@ -730,6 +730,37 @@ run "route_to_alias_that_is_its_own_generated_name" {
   }
 }
 
+# A filter such as rewrite_tag sends records out again, and those follow their tag.
+run "output_that_no_route_names_with_a_match" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", tag = "app", routes = [{ name = "all", default = true, outputs = ["archive"] }] }]
+    outputs_ = [
+      { name = "stdout", alias = "archive" },
+      { name = "stdout", match = "alerts" },
+    ]
+  }
+  assert {
+    condition     = strcontains(output.yaml_config, "alerts")
+    error_message = "An output with its own match must be accepted"
+  }
+}
+
+run "output_that_no_route_names_with_a_match_regex" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", tag = "app", routes = [{ name = "all", default = true, outputs = ["archive"] }] }]
+    outputs_ = [
+      { name = "stdout", alias = "archive" },
+      { name = "stdout", match_regex = "^alerts" },
+    ]
+  }
+  assert {
+    condition     = strcontains(output.yaml_config, "alerts")
+    error_message = "An output with its own match must be accepted"
+  }
+}
+
 run "output_that_no_route_names" {
   command = plan
   variables {

@@ -70,11 +70,13 @@ output "yaml_config" {
     error_message = "A route names an alias that is also the plugin name of another output, or the name that Fluent Bit generates for it (such as stdout.0), and Fluent Bit may send the records there. Give the output an alias that is neither."
   }
 
+  # An output with its own match can get the records that a filter sends out
+  # again, such as rewrite_tag. Those follow their tag, not the routes.
   precondition {
     condition = !alltrue([for i in var.inputs : length(i.routes) > 0]) || length(var.inputs) == 0 || alltrue([
-      for o in var.outputs_ : contains(flatten(flatten(var.inputs[*].routes)[*].outputs), o.alias == null ? "" : o.alias)
+      for o in var.outputs_ : o.match != "*" || o.match_regex != null || contains(flatten(flatten(var.inputs[*].routes)[*].outputs), o.alias == null ? "" : o.alias)
     ])
-    error_message = "Every input has routes, so an output that no route names never gets a record. Add its alias to a route, or remove the output."
+    error_message = "Every input has routes, so an output that no route names never gets a record of an input. Add its alias to a route, or remove the output. If it is for records that a filter such as rewrite_tag sends out again, set its match to their tag."
   }
 
   precondition {

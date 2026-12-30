@@ -65,6 +65,8 @@ where noted.
 | The name of a route is empty | **Loses the records**, no message about the name | FR-006 |
 | No route matches and there is no default route | Drops the record, no message | FR-007 |
 | An output matches the tag, but no route of that input names it | Gets nothing from that input | FR-008 |
+| A filter sends a routed record out again (`rewrite_tag`, `multiline`) | That record follows its tag, also to an output that no route names | FR-008 |
+| A filter matches the tag of an input with routes | **Doesn't change the routed records**, no message: their tag is the name of the route there | FR-010 |
 | Exactly one input and one output | **4.2.2 ignores the routes** and sends everything; 5.2.2 routes | FR-009 |
 | Unknown operator in a route | Never matches, no message | FR-005 |
 | Unknown operator in a processor condition | Doesn't start | FR-005 |
@@ -222,14 +224,17 @@ the result.
 - **FR-007**: An input with routes MUST have exactly one default route,
   which receives the records that no other route matches.
 - **FR-008**: When every input has routes, module MUST reject an output
-  that no route names, because it would never receive anything.
+  that no route names, because it would never receive anything. An
+  output with its own `match` or `match_regex` MUST be accepted: it can
+  get the records that a filter sends out again.
 - **FR-009**: Module MUST reject routes when there is exactly one input
   and one output. The error message MUST suggest adding a `null`
   output, which was tested to work.
 - **FR-010**: The description of the routes MUST say that filters run
   after routing, that parsing for a route belongs in a processor, and
   that inputs without routes still send to every output whose `match`
-  fits.
+  fits. It MUST also say that filters see the name of the route as the
+  tag.
 
 **Rendering and testing**
 

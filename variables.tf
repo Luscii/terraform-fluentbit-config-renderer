@@ -116,7 +116,8 @@ variable "inputs" {
     Within one input, an output can be in one route only. Give an input
     with routes its own alias when another input has the same plugin.
     Filters run after routing, so parse the fields that a route needs in
-    a processor. An input without routes sends to every output whose
+    a processor. To a filter, the tag of a routed record is the name of
+    its route, so match on that. An input without routes sends to every output whose
     match fits, also to the outputs that routes use.
 
     A condition combines its rules with op "and" (default) or "or". Each

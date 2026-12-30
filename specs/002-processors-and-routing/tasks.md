@@ -75,3 +75,5 @@ Found in the review of the pull request.
 - [x] T034 Add that check to `yaml_config` (FR-006)
 - [x] T035 `tests/processors.tftest.hcl` and `tests/routes.tftest.hcl` reject an empty name of a processor or route; each failed without T036
 - [x] T036 Add those checks to `inputs` and `outputs_` (FR-002, FR-006)
+- [x] T037 `tests/routes.tftest.hcl` accepts an output with its own `match` that no route names, and the case `routes-and-filters` shows what filters do with routed records; both failed before T038
+- [x] T038 Allow such an output (FR-008), and describe the tag that filters see (FR-010)
