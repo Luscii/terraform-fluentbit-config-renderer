@@ -276,6 +276,7 @@ What goes wrong:
 
 The module also checks that:
 
+- each processor and route has a name, which is unique among the routes of an input;
 - each input with routes has one route with `default = true` and no condition. Use an output `null` to drop records;
 - each name in `outputs` is the `alias` of one output, and isn't also the plugin name of another, or the name Fluent Bit gives it: `<plugin>.<index>`, such as `stdout.0`;
 - an input with routes has an `alias` that no other input has. Only when no other input has the same plugin can it do without, as
