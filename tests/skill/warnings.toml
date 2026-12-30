@@ -672,6 +672,23 @@ seconds = 8
 log = "cannot be retried|retries exhausted|max retries"
 
 [[case]]
+id = "rejected-blocks-above-the-limit"
+file = "delivery.md"
+mentions = ["storage.rejected.limit", "4.2.2 has no limit"]
+# Fluent Bit's own server refuses a request of this size.
+config = '''
+service = { flush = "1", grace = 1, http_server = "on", storage_path = "/tmp/fluent-bit", extra_properties = [
+  { key = "storage.keep.rejected", value = "on" },
+  { key = "storage.rejected.limit", value = "10" },
+] }
+outputs_ = [{ name = "http", retry_limit = "no_retries", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "2020" }, { key = "uri", value = "/none" }] }]
+'''
+input = "a line of forty characters, more or less\n"
+repeat = 5000
+log = "HTTP status=4"
+new = { log = "size limit exceeded .* rejected chunk copy skipped" }
+
+[[case]]
 id = "filesystem-without-path"
 file = "delivery.md"
 mentions = ["storage_path", "storage_type"]

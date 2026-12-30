@@ -220,11 +220,24 @@ class CheckerTest(unittest.TestCase):
     def test_example_with_an_unknown_service_setting(self):
         self.write("references/a.md", '```hcl\nservice = { extra_properties = [{ key = "storage.metric", value = "on" }] }\n```\n')
         # Only the newest version says so, in both formats.
-        self.expect(check.check_examples, *["unknown service property 'storage.metric'"] * 2)
+        self.expect(check.check_examples, "`storage.metric` isn't a service setting", *["unknown service property 'storage.metric'"] * 2)
 
-    def test_unknown_service_setting_that_looks_like_an_expected_error(self):
-        line = "[2026/01/02 03:04:05] [ warn] [config] unknown service property 'storage.metadata', it has been ignored"
-        self.assertEqual(check.errors(line), [line])
+    def test_example_with_a_service_setting_of_the_newest_version(self):
+        example = '\nservice = { storage_path = "/tmp/fluent-bit", extra_properties = [{ key = "storage.rejected.limit", value = "5M" }] }\n```\n'
+        self.write("references/a.md", "```hcl" + example)
+        self.write("references/b.md", "```hcl 5.x" + example)
+        self.expect(check.check_examples, "references/a.md:1: `storage.rejected.limit` isn't a service setting")
+
+    def test_example_with_a_wrong_value(self):
+        # The module can't check a variable, and it is `example` here.
+        self.write("references/a.md", '```hcl\noutputs_ = [{ name = "null", retry_limit = "$${LIMIT}" }]\n```\n')
+        self.expect(check.check_examples, *["invalid retry_limit"] * 4)
+
+    def test_warnings_that_look_like_expected_errors(self):
+        unknown = "[2026/01/02 03:04:05] [ warn] [config] unknown service property 'storage.metadata', it has been ignored"
+        network = "[2026/01/02 03:04:05] [ warn] [imds] unable to evaluate IMDS version"
+        folder = "[2026/01/02 03:04:05] [ warn] [input:tail:tail.0] error scanning path: /var/log/app/*.log"
+        self.assertEqual(check.errors("\n".join([unknown, network, folder])), [unknown])
 
     def test_example_that_terraform_refuses(self):
         self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')

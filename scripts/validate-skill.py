@@ -31,6 +31,7 @@ Usage:
 Requires: Python 3.11, terraform and docker.
 """
 
+import functools
 import json
 import os
 import re
@@ -69,7 +70,7 @@ EXPECTED_ERRORS = re.compile(
     r"credential|IMDS|metadata|"
     r"Failed to (send|create|upload|flush)|PutRecordBatch|PutLogEvents|"
     r"Could not (find|get|initiate)|chunk .* (retry|cannot be retried)|"
-    r"read error, check permissions: /var/log/",  # a directory that our container lacks
+    r"(read error, check permissions|error scanning path): /var/log/",  # a directory that our container lacks
     re.I,
 )
 
@@ -326,7 +327,7 @@ def check_tables():
                 problem(where, "the first column has no `setting`")
             settings += len(names)
             if title == "Service setting":
-                service |= {n: where for n in names}
+                service |= {n: (where, newer) for n in names}
                 continue
             if title == "Setting":
                 plugin = re.search(r"`([\w-]+)`", heading)
@@ -375,8 +376,34 @@ def check_service(names):
         folder = Path(directory)
         write(folder / "fluent-bit.yaml", config)
         _, log = start(IMAGES[1], folder, "fluent-bit.yaml", seconds=2)
-    for name in re.findall(r"unknown service property '([^']+)'", log):
-        problem(names.get(name, "service"), f"`{name}` isn't a service setting")
+    unknown = re.findall(r"unknown service property '([^']+)'", log)
+    absent = missing_service(names)
+    for name, (where, newer) in names.items():
+        if name in unknown:
+            problem(where, f"`{name}` isn't a service setting")
+        elif newer and name not in absent:
+            problem(where, f"`{name}` also exists in {IMAGES[0]}")
+        elif not newer and name in absent:
+            problem(where, f"`{name}` doesn't exist in {IMAGES[0]}; say which version has it")
+
+
+@functools.cache
+def program(image):
+    done = subprocess.run(["docker", "run", "--rm", "--entrypoint", "cat", image, "/fluent-bit/bin/fluent-bit"], capture_output=True)
+    if done.returncode:
+        sys.exit(f"Can't read the program in {image}: {done.stderr.decode()[:500]}")
+    return done.stdout.lower()
+
+
+def missing_service(names):
+    """Those that the version on ECS doesn't have. It ignores them without a
+    message, but the names it does know are in the program."""
+    return [n for n in names if n.lower().encode() + b"\0" not in program(IMAGES[0])]
+
+
+def service_names(config):
+    section = re.search(r"^service:\n((?: .*\n)*)", config, re.M)
+    return re.findall(r"^  ([\w.]+):", section[1], re.M) if section else []
 
 
 # --- Rendering and starting --------------------------------------------------
@@ -478,12 +505,12 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
 
 
 def errors(log):
-    """Errors that say something about the configuration, before we stopped it. An
-    unknown service setting is only a warning, and only in the newest version."""
+    """Errors and warnings that say something about the configuration, before we
+    stopped it. A wrong value is often only a warning: Fluent Bit then uses the default."""
     return [
         line
         for line in log.partition("[engine] caught signal")[0].splitlines()
-        if "unknown service property" in line or re.search(r"\[ ?error\]", line) and not EXPECTED_ERRORS.search(line)
+        if re.search(r"\[ ?(error|warn)\]", line) and ("[config]" in line or not EXPECTED_ERRORS.search(line))
     ]
 
 
@@ -529,6 +556,10 @@ def check_examples():
             for name, where in places.items():
                 error = re.sub(rf"\b{name}\b", where, error)
             problem("examples", f"Terraform can't render them:\n{error[:3000]}")
+        for name, folder in folders.items():
+            if name not in newest_only:
+                for setting in missing_service(service_names((folder / "fluent-bit.yaml").read_text())):
+                    problem(places[name], f"`{setting}` isn't a service setting in {IMAGES[0]}; if only the newest version has it, mark the example with `hcl 5.x`")
 
         def one(name, image, config):
             running, log = start(image, folders[name], config)
@@ -732,6 +763,8 @@ def grade(directory):
             for pattern in task.get("config", []):
                 if not has(config, pattern, " *(?:- )?"):
                     wrong(f"the configuration has nothing like {pattern!r}")
+            for name in missing_service(service_names(config)):
+                wrong(f"`{name}` isn't a service setting in {IMAGES[0]}")
             for name in incomplete(config):
                 wrong(f"`{name}` changes the records on their way out of Fluent Bit")
             file = "fluent-bit.yaml"
@@ -744,7 +777,7 @@ def grade(directory):
                     wrong("has no classic files, and FireLens can't load YAML")
             running, log = start(IMAGES[0], folder, file)
             if not running or errors(log):
-                wrong("doesn't start:\n    " + "\n    ".join((errors(log) or log.splitlines())[-5:]))
+                wrong("doesn't start without errors or warnings:\n    " + "\n    ".join((errors(log) or log.splitlines())[-5:]))
             # Again, with the task's own log lines, and files as destinations.
             write(folder / "test.yaml", for_test(to_files(config), task))
             write(folder / "input.log", task["input"])

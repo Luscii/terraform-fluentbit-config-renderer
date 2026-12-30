@@ -117,13 +117,16 @@ service = {
   storage_path = "/var/fluent-bit/storage"
   extra_properties = [
     { key = "storage.keep.rejected", value = "on" },
-    { key = "storage.rejected.limit", value = "500M" },
   ]
 }
 ```
 
 They are in `rejected/` under `storage_path`, one file per block, in Fluent Bit's own format. The name contains the tag, the status code
-and the output. Nothing removes them, so set the limit and watch the disk (docs).
+and the output. Nothing removes them (docs), so they can fill the disk:
+
+- **4.2.2 has no limit.** It ignores `storage.rejected.limit` without a message. Set an alarm on the free space, and delete old files in
+  `rejected/` yourself, for example with a scheduled task.
+- In 5.x, `storage.rejected.limit`, such as `500M`, stops that. Above it, new rejected blocks aren't kept, with a warning.
 
 ## Stopping
 
