@@ -187,7 +187,7 @@ In `extra_properties`:
 |---|---|---|
 | `scheduler.base`, `scheduler.cap` | `5`, `2000` | See [retries](#retries). |
 | `storage.max_chunks_up` | `128` | See [disk](#disk). |
-| `storage.metrics` | `off` | Adds the state of the disk to the server. |
+| `storage.metrics` | `on` | Adds how many blocks wait in memory and on disk to the server, at `/api/v1/storage`. |
 | `health_check` | `off` | Turns on `/api/v1/health`. |
 | `hc_errors_count`, `hc_retry_failure_count` | `5`, `5` | Not healthy above this many errors, or dropped blocks … |
 | `hc_period` | `60` | … in this many seconds. |

@@ -7,7 +7,8 @@ is checked here:
   files      the registry's rules for a skill, and the links
   interface  every input and attribute of the module is mentioned
   coverage   every page in docs-coverage.md is linked where it should be
-  tables     plugins, settings and defaults, against `fluent-bit -J`
+  tables     plugins, settings and defaults, against `fluent-bit -J`, and for
+             `service` against tests/skill/service-defaults.toml
   examples   every example renders and starts in Fluent Bit
   warnings   tests/skill/warnings.toml: Fluent Bit does what the skill warns about
 
@@ -49,6 +50,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = Path(os.environ.get("SKILL_DIR", ROOT / "skill"))
 WARNINGS = ROOT / "tests/skill/warnings.toml"
 TRIAL = ROOT / "tests/skill/trial.toml"
+SERVICE_DEFAULTS = ROOT / "tests/skill/service-defaults.toml"
 COVERAGE = ROOT / "specs/003-module-skill/docs-coverage.md"
 DOCS = "https://docs.fluentbit.io/manual/"
 
@@ -269,6 +271,7 @@ def schema(image):
             for group, properties in plugin["properties"].items():
                 for p in properties if group != "options" else ():  # the plugin's own
                     settings.setdefault(p["name"].lower(), set()).add(value(p.get("default")))
+    found["version"] = data["fluent-bit"]["version"]
     return found
 
 
@@ -298,7 +301,7 @@ def tables(path):
             if title is None:
                 title = cells[0]
                 column = next((n for n, cell in enumerate(cells) if cell.lower() == "default"), None)
-            elif re.fullmatch(r"((Input|Filter|Output|Service) s|S)etting", title) and not set(cells[0]) <= set("-: "):
+            elif (re.fullmatch(r"((Input|Filter|Output|Service) s|S)etting", title) or (title, heading) == ("Attribute", "## `service`")) and not set(cells[0]) <= set("-: "):
                 default = None if column is None else "".join(cells[column : column + 1])
                 found.append((number, heading, title, cells, default))
     return found
@@ -308,7 +311,7 @@ def check_tables():
     with ThreadPoolExecutor() as pool:
         old, new = pool.map(schema, IMAGES)
     settings = plugins = 0
-    service = {}
+    service, defaults = {}, []
     for path in skill_files():
         kind = KINDS.get(path.name)
         if kind:
@@ -329,8 +332,10 @@ def check_tables():
             if not names:
                 problem(where, "the first column has no `setting`")
             settings += len(names)
-            if title == "Service setting":
-                service |= {n: (where, newer) for n in names}
+            if title in ("Service setting", "Attribute"):
+                defaults.append((where, names, written))
+                if title != "Attribute":  # the interface check covers those
+                    service |= {n: (where, newer) for n in names}
                 continue
             if title == "Setting":
                 plugin = re.search(r"`([\w-]+)`", heading)
@@ -364,6 +369,7 @@ def check_tables():
                         if value(text) != value(default):
                             problem(where, f"the default of `{name}` is {default!r} in {image}, not {text}")
     check_service(service)
+    check_service_defaults(defaults, (old["version"], new["version"]))
     if not settings:
         problem("skill/", "has no tables with settings")
     return f"{plugins} plugins, {settings} settings"
@@ -388,6 +394,27 @@ def check_service(names):
             problem(where, f"`{name}` also exists in {IMAGES[0]}")
         elif not newer and name in absent:
             problem(where, f"`{name}` doesn't exist in {IMAGES[0]}; say which version has it")
+
+
+def check_service_defaults(rows, versions):
+    """The defaults can't be read from the program, so the file says which versions
+    it was compared with."""
+    known = tomllib.loads(SERVICE_DEFAULTS.read_text())
+    for version in versions:
+        if rows and version not in known["versions"]:
+            problem(SERVICE_DEFAULTS.name, f"compare it with Fluent Bit {version}")
+    for where, names, written in rows:
+        if written is None:
+            continue
+        texts = [text.strip() for text in written.split(",")]
+        if len(texts) != len(names):
+            problem(where, "write a default for each setting in this row")
+            continue
+        for name, text in zip(names, texts):
+            if name not in known["defaults"]:
+                problem(where, f"the default of `{name}` isn't in {SERVICE_DEFAULTS.name}")
+            elif value(text) != value(default := known["defaults"][name]):
+                problem(where, f"the default of `{name}` is {default}, not {text}")
 
 
 @functools.cache
@@ -703,13 +730,16 @@ def to_files(config):
 # Output settings of the plugins in the tasks that leave out fields or rename them.
 # `provider` of datadog isn't one: it turns fields into tags.
 INCOMPLETE = ("log_key", "body_key", "headers_key", "replace_dots")
+# Those that replace the index, log group, log stream or host of the task.
+ELSEWHERE = ("logstash_format", "log_group_template", "log_stream_template", "endpoint")
 
 
-def incomplete(config):
-    """The settings in `config` that a file as destination would hide."""
-    found = re.findall(rf"(?mi)^      ({'|'.join(INCOMPLETE)}): (.+)$", config.partition("\n  outputs:\n")[2])
-    # Only this one is on or off. The others hold a field, also one called "false".
-    return sorted({name.lower() for name, text in found if name.lower() != "replace_dots" or value(text) != "false"})
+def used(config, names):
+    """The output settings in `config` with one of these names. A file as
+    destination would hide what they do."""
+    found = re.findall(rf"(?mi)^      ({'|'.join(names)}): (.+)$", config.partition("\n  outputs:\n")[2])
+    # These two are on or off. The others hold text, such as a field called "false".
+    return sorted({name.lower() for name, text in found if name.lower() not in ("replace_dots", "logstash_format") or value(text) != "false"})
 
 
 def compare(text, expected):
@@ -787,8 +817,10 @@ def grade(directory):
                 wrong(what)
             for name in missing_service(service_names(config)):
                 wrong(f"`{name}` isn't a service setting in {IMAGES[0]}")
-            for name in incomplete(config):
+            for name in used(config, INCOMPLETE):
                 wrong(f"`{name}` changes the records on their way out of Fluent Bit")
+            for name in used(config, ELSEWHERE):
+                wrong(f"`{name}` sends the records somewhere else")
             file = "fluent-bit.yaml"
             if "tag" in task:
                 if "\n  inputs:\n" in config:

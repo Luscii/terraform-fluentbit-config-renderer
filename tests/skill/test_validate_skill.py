@@ -145,7 +145,7 @@ class CheckerTest(unittest.TestCase):
             "references/inputs.md",
             TABLE + "| `read_from_head` | `off` | |\n| `buffer_max_size` | `32k` | |\n| `db`, `path` | none | |\n"
             "\n| Input setting | Default |\n|---|---|\n| `mem_buf_limit` | `0` |\n"
-            "\n| Service setting | Default |\n|---|---|\n| `storage.metrics` | |\n",
+            "\n| Service setting | Default |\n|---|---|\n| `storage.metrics` | `on` |\n",
         )
         self.write(
             "references/outputs.md",
@@ -186,6 +186,29 @@ class CheckerTest(unittest.TestCase):
             *["the default of `tls.verify_hostname` is 'off'"] * 2,  # one for each version
             "the default of `net.io_timeout` differs per plugin in fluent/fluent-bit",
         )
+
+    def test_defaults_of_service_settings(self):
+        table = "## `service`\n\n| Attribute | Default | |\n|---|---|---|\n| `flush` | `%s` | |\n\n| Service setting | Default | |\n|---|---|---|\n%s"
+        right = "| `storage.metrics` | `on` | |\n| `scheduler.base`, `scheduler.cap` | `5`, `2000` | |\n"
+        self.write("references/delivery.md", table % ("1", right))
+        self.expect(check.check_tables)
+        wrong = "| `storage.metrics` | `off` | |\n| `scheduler.base`, `scheduler.cap` | `5`, `200` | |\n| `hc_errors_count`, `hc_period` | `5` | |\n| `daemon` | `off` | |\n"
+        self.write("references/delivery.md", table % ("5", wrong))
+        self.expect(
+            check.check_tables,
+            "the default of `flush` is 1, not `5`",
+            "the default of `storage.metrics` is on, not `off`",
+            "the default of `scheduler.cap` is 2000, not `200`",
+            "write a default for each setting",
+            "the default of `daemon` isn't in service-defaults.toml",
+        )
+
+    def test_service_defaults_of_another_version(self):
+        self.write("references/delivery.md", "| Service setting | Default |\n|---|---|\n| `storage.metrics` | `on` |\n")
+        file = check.SKILL / "service-defaults.toml"
+        file.write_text(check.SERVICE_DEFAULTS.read_text().replace('"4.2.2"', '"4.2.1"'))
+        with mock.patch.object(check, "SERVICE_DEFAULTS", file):
+            self.expect(check.check_tables, "compare it with Fluent Bit 4.2.2")
 
     def test_wrong_default_in_the_last_column(self):
         self.write(
@@ -324,9 +347,9 @@ class CheckerTest(unittest.TestCase):
             "pipeline:\n  filters:\n    - name: x\n      log_key: a\n  outputs:\n    - name: s3\n      region: eu-west-1\n"
             "      Log_Key: level\n    - name: opensearch\n      replace_dots: \"off\"\n    - name: http\n      body_key: $msg\n"
         )
-        self.assertEqual(check.incomplete(config), ["body_key", "log_key"])
+        self.assertEqual(check.used(config, check.INCOMPLETE), ["body_key", "log_key"])
         # The name of a field, so not a way to turn it off.
-        self.assertEqual(check.incomplete(config.replace("level", '"false"')), ["body_key", "log_key"])
+        self.assertEqual(check.used(config.replace("level", '"false"'), check.INCOMPLETE), ["body_key", "log_key"])
 
     def test_trial(self):
         answers = check.SKILL / "answers"
@@ -436,6 +459,17 @@ class CheckerTest(unittest.TestCase):
         (answers / "6.hcl").write_text(wrong)
         others = [f"task {number}: no module block" for number in range(1, 6)]
         self.expect(lambda: check.grade(answers), *others, "task 6: the input for /var/log/app/audit.log has nothing like 'storage.type")
+
+    def test_trial_with_another_index(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        text = (ROOT / "tests/skill/answers/3.hcl").read_text()
+        index = '{ key = "index", value = "app-logs" }'
+        self.assertEqual(text.count(index), 1)
+        others = [f"task {number}: no module block" for number in (1, 2, 4, 5, 6)]
+        for state, problems in (("on", ["task 3: `logstash_format` sends the records somewhere else"]), ("off", [])):
+            (answers / "3.hcl").write_text(text.replace(index, index + ', { key = "Logstash_Format", value = "%s" }' % state))
+            self.expect(lambda: check.grade(answers), *others, *problems)
 
     def test_trial_that_skips_existing_lines(self):
         answers = check.SKILL / "answers"
