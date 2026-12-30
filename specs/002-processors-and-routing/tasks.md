@@ -47,3 +47,11 @@ stories in the spec.
 - [x] T021 Add `examples/routing` and include it in `scripts/validate-examples.sh`
 - [x] T022 Update the variable and output descriptions (FR-010, FR-011) and the README
 - [x] T023 `pre-commit run --all-files` passes
+
+## Phase 6: Outputs in two routes
+
+Found while testing the warnings of spec 003.
+
+- [x] T024 `tests/routes.tftest.hcl` rejects an output in two routes of one input, and failed before T025
+- [x] T025 Add the check for FR-006 to `inputs`, and describe the alternative in the README
+- [x] T026 The case `routes-to-two-outputs` shows that the alternative loses nothing, also with two inputs

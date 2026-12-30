@@ -51,6 +51,8 @@ where noted.
 | A route names a plugin that two outputs use | Sends to only one of them | FR-006 |
 | Two outputs share the alias in a route | Sends to both | FR-006 |
 | The alias in a route is also the plugin name of another output | **Sends to that other output** when it comes first | FR-006 |
+| Two routes of one input name the same output | **Sends it the records of only one of them**; the others disappear, no message | FR-006 |
+| Two inputs have a route to the same output | Sends the records of both | None needed |
 | No route matches and there is no default route | Drops the record, no message | FR-007 |
 | An output matches the tag, but no route of that input names it | Gets nothing from that input | FR-008 |
 | Exactly one input and one output | **4.2.2 ignores the routes** and sends everything; 5.2.2 routes | FR-009 |
@@ -198,7 +200,8 @@ the result.
   input. A route has a name that is unique within the input, a
   condition, and one or more outputs. Module MUST reject a route to an
   output unless exactly one output has that `alias` and no other output
-  has it as its plugin name.
+  has it as its plugin name. Module MUST reject an output that two
+  routes of the same input name.
 - **FR-007**: An input with routes MUST have exactly one default route,
   which receives the records that no other route matches.
 - **FR-008**: When every input has routes, module MUST reject an output

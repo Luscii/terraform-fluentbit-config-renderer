@@ -29,9 +29,14 @@ run "routes_yaml" {
             }
             outputs = ["alerts", "archive"]
           },
-          { name = "other", default = true, outputs = ["archive"] },
+          { name = "other", default = true, outputs = ["rest"] },
         ]
       }
+    ]
+    outputs_ = [
+      { name = "stdout", alias = "alerts" },
+      { name = "stdout", alias = "archive" },
+      { name = "stdout", alias = "rest" },
     ]
   }
 
@@ -48,7 +53,7 @@ run "routes_yaml" {
                   to: {"outputs":["alerts","archive"]}
                 - name: "other"
                   condition: {"default":true}
-                  to: {"outputs":["archive"]}
+                  to: {"outputs":["rest"]}
         outputs:
           - Name: "stdout"
             Match: "*"
@@ -56,6 +61,9 @@ run "routes_yaml" {
           - Name: "stdout"
             Match: "*"
             Alias: "archive"
+          - Name: "stdout"
+            Match: "*"
+            Alias: "rest"
     EOT
     error_message = "Got:\n${output.yaml_config}"
   }
@@ -104,7 +112,7 @@ run "routes_accept_every_operator" {
   }
 }
 
-# Two inputs may use the same route names. An output that no route names is
+# Two inputs may use the same route names and outputs. An output that no route names is
 # fine as long as one input has no routes.
 run "routes_next_to_an_input_without_routes" {
   command = plan
@@ -212,6 +220,23 @@ run "route_without_outputs" {
         name = "dummy"
         routes = [
           { name = "errors", condition = { rules = [{ field = "$level", op = "eq", value = "error" }] }, outputs = [] },
+          { name = "other", default = true, outputs = ["archive"] },
+        ]
+      }
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# Fluent Bit would send this output the records of only one of the two routes.
+run "output_in_two_routes" {
+  command = plan
+  variables {
+    inputs = [
+      {
+        name = "dummy"
+        routes = [
+          { name = "errors", condition = { rules = [{ field = "$level", op = "eq", value = "error" }] }, outputs = ["alerts", "archive"] },
           { name = "other", default = true, outputs = ["archive"] },
         ]
       }

@@ -46,6 +46,7 @@ routes = optional(list(object({
 | `${VAR}` in a value, except in a regular expression | FR-005 | both variables |
 | Two routes with the same name in one input | FR-006 | `inputs` |
 | A route without outputs | FR-006 | `inputs` |
+| Two routes of one input with the same output | FR-006 | `inputs` |
 | A route with both or neither of `condition` and `default` | FR-007 | `inputs` |
 | Not exactly one default route | FR-007 | `inputs` |
 | Alias that no output, or more than one output, has | FR-006 | `yaml_config` |

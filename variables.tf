@@ -113,6 +113,7 @@ variable "inputs" {
     the condition is true. A record can take several routes. Exactly one
     route needs default = true; it gets the records that no other route
     takes. To drop those, send them to an output with the plugin "null".
+    Within one input, an output can be in one route only.
     Filters run after routing, so parse the fields that a route needs in
     a processor. An input without routes sends to every output whose
     match fits, also to the outputs that routes use.
@@ -304,6 +305,14 @@ variable "inputs" {
       for r in flatten(var.inputs[*].routes) : length(r.outputs) > 0
     ])
     error_message = "A route needs at least one output."
+  }
+
+  validation {
+    condition = alltrue([
+      for s in var.inputs :
+      length(distinct(flatten(s.routes[*].outputs))) == length(flatten([for r in s.routes : distinct(r.outputs)]))
+    ])
+    error_message = "Two routes of one input can't name the same output: Fluent Bit sends it the records of only one of them, and the others are lost. Use two outputs with the same destination, each with its own alias."
   }
 }
 

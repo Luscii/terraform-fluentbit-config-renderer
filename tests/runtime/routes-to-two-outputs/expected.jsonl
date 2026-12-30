@@ -1,0 +1,6 @@
+{"level":"error","msg":"b","source":"app","output":"alerts"}
+{"level":"error","msg":"b","source":"app","output":"archive-errors"}
+{"level":"info","msg":"a","source":"app","output":"archive"}
+{"level":"error","msg":"b","source":"system","output":"alerts"}
+{"level":"error","msg":"b","source":"system","output":"archive-errors"}
+{"level":"info","msg":"a","source":"system","output":"archive"}
