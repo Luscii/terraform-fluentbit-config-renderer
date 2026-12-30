@@ -5,10 +5,12 @@ for each check fails (SC-004).
 """
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
@@ -32,6 +34,25 @@ module "logs" {
   ] }]
 }
 ```
+"""
+
+# A `docker` that takes 4 seconds to download the image. Like the real one, it
+# can only stop a container that exists. A container that nobody stops ends too,
+# after 10 seconds, so that a mistake doesn't hang the test.
+SLOW_DOCKER = """#!/usr/bin/env bash
+cd "$(dirname "$0")"
+download() { sleep 4; touch created; }
+fluent_bit() {
+  echo "stream processor started"
+  for _ in $(seq 50); do [ ! -e stopped ] || exit 0; sleep 0.2; done
+  echo "nobody stopped it"
+}
+case "$1" in
+  create) download ;;
+  start) fluent_bit ;;
+  run) download; fluent_bit ;;
+  stop) [ -e created ] && touch stopped ;;
+esac
 """
 
 
@@ -189,6 +210,16 @@ class CheckerTest(unittest.TestCase):
     def test_example_that_terraform_refuses(self):
         self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')
         self.expect(check.check_examples, "Terraform can't render")
+
+    def test_image_that_takes_long_to_download(self):
+        self.write("bin/docker", SLOW_DOCKER)
+        (check.SKILL / "bin/docker").chmod(0o755)
+        self.write("case/fluent-bit.yaml", "")
+        path = f"{check.SKILL / 'bin'}{os.pathsep}{os.environ['PATH']}"
+        with mock.patch.dict(os.environ, PATH=path), mock.patch.object(check, "STARTUP_SECONDS", 1):
+            running, log = check.start("image", check.SKILL / "case", "fluent-bit.yaml", seconds=1)
+        self.assertTrue(running)
+        self.assertEqual(log, "stream processor started\n")
 
     # warnings
 

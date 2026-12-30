@@ -54,6 +54,7 @@ DOCS = "https://docs.fluentbit.io/manual/"
 SKILL_NAME = "luscii-config-renderer"
 MODULE_SOURCE = "registry.connectstudios.com/luscii/config-renderer/fluentbit"
 PARALLEL = int(os.environ.get("PARALLEL", "12"))
+STARTUP_SECONDS = 30
 
 # The versions are named in one place, scripts/test-runtime.sh. The first is what
 # ECS runs, the second is the newest.
@@ -435,12 +436,17 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
     state |= set(re.findall(r"^\s*(?:storage\.path|store_dir):? +[\"']?(/[^\s\"']+)", text, re.M | re.I))
     parsers = ["-R", "/case/parsers.conf"] if config.endswith(".conf") and (folder / "parsers.conf").exists() else []
     command = [
-        "docker", "run", "--rm", "--name", name, "--network", "none", *variables_,
+        "docker", "create", "--rm", "--name", name, "--network", "none", *variables_,
         *(f"--tmpfs={directory}" for directory in sorted(state)),
         "-v", f"{folder}:/case:ro", *(["-v", f"{writable}:/out"] if writable else []),
         "--entrypoint", "/fluent-bit/bin/fluent-bit", image, *parsers, "-c", f"/case/{config}",
     ]  # fmt: skip
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # This downloads the image if necessary. Only then does the clock start, and
+    # is there a container that `docker stop` can stop.
+    created = run(*command)
+    if created.returncode:
+        return False, created.stderr
+    process = subprocess.Popen(["docker", "start", "--attach", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     output = bytearray()
     reader = threading.Thread(target=lambda: [output.extend(line) for line in process.stdout])
     reader.start()
@@ -450,7 +456,7 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
         # The answer to our own `docker stop`.
         return re.sub(r".*\[engine\] service will shutdown.*\n?", "", text)
 
-    until = time.monotonic() + 30
+    until = time.monotonic() + STARTUP_SECONDS
     while "stream processor started" not in log() and process.poll() is None and time.monotonic() < until:
         time.sleep(0.2)
     until = time.monotonic() + seconds
