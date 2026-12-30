@@ -437,6 +437,16 @@ class CheckerTest(unittest.TestCase):
         others = [f"task {number}: no module block" for number in range(1, 6)]
         self.expect(lambda: check.grade(answers), *others, "task 6: the input for /var/log/app/audit.log has nothing like 'storage.type")
 
+    def test_trial_that_skips_existing_lines(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        text = (ROOT / "tests/skill/answers/6.hcl").read_text()
+        setting = '    { key = "read_from_head", value = "true" },\n'
+        others = [f"task {number}: no module block" for number in range(1, 6)]
+        for change in ("", setting.replace("true", "false")):
+            (answers / "6.hcl").write_text(text.replace(setting, change))
+            self.expect(lambda: check.grade(answers), *others, "task 6: the input for /var/log/app/audit.log has nothing like 'read_from_head")
+
     def test_trial_with_one_wrong_destination(self):
         answers = check.SKILL / "answers"
         answers.mkdir()

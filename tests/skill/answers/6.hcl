@@ -7,6 +7,7 @@ module "logs" {
     { key = "path", value = "/var/log/app/audit.log" },
     { key = "parser", value = "json" },
     { key = "db", value = "/var/fluent-bit/tail.db" },
+    { key = "read_from_head", value = "true" },
   ] }]
   parsers = [{ name = "json", format = "json" }]
   filters = [{ name = "modify", extra_properties = [{ key = "remove", value = "password" }] }]

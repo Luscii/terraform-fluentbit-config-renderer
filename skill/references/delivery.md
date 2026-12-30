@@ -31,6 +31,7 @@ inputs = [
     extra_properties = [
       { key = "path", value = "/var/log/app.log" },
       { key = "db", value = "/var/fluent-bit/tail.db" },
+      { key = "read_from_head", value = "true" },
     ]
   },
 ]
@@ -49,6 +50,10 @@ outputs_ = [
   },
 ]
 ```
+
+**Set `db` and `read_from_head` together.** The first start then also reads the lines that were already in the file, and a
+restart goes on where it stopped. Without `read_from_head`, the first start skips those lines. Without `db`, every
+restart sends them again.
 
 ## Retries
 

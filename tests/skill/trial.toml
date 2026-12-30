@@ -156,6 +156,7 @@ service = ['storage.path: "?/var/fluent-bit(/.*)?']
 tail = [
   'storage.type: "?(?i:filesystem)',
   'db: "?/var/fluent-bit/.+',
+  'read_from_head: "?(?i:true|on|yes)',
 ]
 outputs.kinesis_firehose = [
   'retry_limit: "?(?i:no_limits|false|off)',
