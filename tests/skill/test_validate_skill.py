@@ -186,6 +186,12 @@ class CheckerTest(unittest.TestCase):
             "the default of `net.io_timeout` differs per plugin in fluent/fluent-bit",
         )
 
+    def test_same_value(self):
+        for one, two in (("`On`", "true"), ("True", "on"), ("None", None), ("32K", "32768"), ("1MB", "1048576"), ("1.0", "1")):
+            self.assertEqual(check.value(one), check.value(two))
+        # Months and minutes.
+        self.assertNotEqual(check.value("/%Y/%m"), check.value("/%Y/%M"))
+
     # examples
 
     def test_examples(self):
@@ -206,6 +212,10 @@ class CheckerTest(unittest.TestCase):
         self.write("references/a.md", '```hcl\nservice = { extra_properties = [{ key = "storage.metric", value = "on" }] }\n```\n')
         # Only the newest version says so, in both formats.
         self.expect(check.check_examples, *["unknown service property 'storage.metric'"] * 2)
+
+    def test_unknown_service_setting_that_looks_like_an_expected_error(self):
+        line = "[2026/01/02 03:04:05] [ warn] [config] unknown service property 'storage.metadata', it has been ignored"
+        self.assertEqual(check.errors(line), [line])
 
     def test_example_that_terraform_refuses(self):
         self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')
@@ -243,6 +253,19 @@ class CheckerTest(unittest.TestCase):
         one, two = {"log": "a"}, {"log": "b"}
         self.assertEqual(check.comparable([one, two], False), check.comparable([two, one], False))
         self.assertNotEqual(check.comparable([one, one], False), check.comparable([one], False))
+
+    def test_time_of_a_record(self):
+        def right(delivered, *expected):
+            got, want = check.compare(delivered, list(expected))
+            return got == want
+
+        self.assertTrue(right('app: [5.000000000, {"a":"b\\n"}]', {"date": 5, "a": "b"}))
+        self.assertFalse(right('app: [6.000000000, {"a":"b"}]', {"date": 5, "a": "b"}))
+        self.assertTrue(right('app: [6.000000000, {"a":"b"}]', {"a": "b"}))
+        # A field called `date` is not the time of the record, and doesn't belong here.
+        self.assertFalse(right('app: [6.000000000, {"a":"b","date":5}]', {"date": 5, "a": "b"}))
+        self.assertFalse(right('app: [5.000000000, {"a":"b","date":5}]', {"date": 5, "a": "b"}))
+        self.assertFalse(right('app: [5.000000000, {"a":"b","date":5}]', {"a": "b"}))
 
     def test_answer_with_a_comment_after_the_version(self):
         answer = f'module "logs" {{\n  source  = "{check.MODULE_SOURCE}"\n  version = "1.0.0" # the newest\n}}\n'

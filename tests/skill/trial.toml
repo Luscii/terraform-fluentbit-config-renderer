@@ -50,8 +50,9 @@ prompt = '''
 /var/log/app/app.log has one JSON object per line, with a field `level`. Send all
 records to the S3 bucket acme-logs in eu-west-1. Records with level error must
 also go to the CloudWatch log group /acme/errors in eu-west-1, with "app-" at the
-start of the stream names. Don't change the records. We start Fluent Bit 4.2.2 ourselves, on EC2,
-and can use either configuration format. Write the module block.
+start of the stream names. Don't change the fields of the records; S3 may add the
+time. We start Fluent Bit 4.2.2 ourselves, on EC2, and can use either
+configuration format. Write the module block.
 '''
 path = "/var/log/app/app.log"
 config = ['name: "?s3', 'bucket: "?acme-logs', 'name: "?cloudwatch_logs', 'log_group_name: "?/acme/errors']

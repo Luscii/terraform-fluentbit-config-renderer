@@ -269,13 +269,15 @@ def schema(image):
 
 
 def value(text):
-    """The same value for 32k and 32768, for on and true, for none and nothing."""
-    text = ("" if text is None else str(text)).strip().strip("`\"'").lower()
-    if m := re.fullmatch(r"(\d+(?:\.\d+)?)([kmg])b?", text):
+    """The same value for 32k and 32768, for on and true, for none and nothing.
+    Capitals count in other text: %m is the month and %M are the minutes."""
+    text = ("" if text is None else str(text)).strip().strip("`\"'")
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)([kmg])b?", text.lower()):
         return str(int(float(m[1]) * 1024 ** " kmg".index(m[2])))
     if m := re.fullmatch(r"(\d+)\.0+", text):
         return m[1]
-    return {"on": "true", "off": "false", "yes": "true", "no": "false", "none": "", "null": ""}.get(text, text)
+    words = {"true": "true", "on": "true", "yes": "true", "false": "false", "off": "false", "no": "false", "none": "", "null": ""}
+    return words.get(text.lower(), text)
 
 
 def tables(path):
@@ -475,7 +477,11 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
 def errors(log):
     """Errors that say something about the configuration, before we stopped it. An
     unknown service setting is only a warning, and only in the newest version."""
-    return [line for line in log.partition("[engine] caught signal")[0].splitlines() if re.search(r"\[ ?error\]|unknown service property", line) and not EXPECTED_ERRORS.search(line)]
+    return [
+        line
+        for line in log.partition("[engine] caught signal")[0].splitlines()
+        if "unknown service property" in line or re.search(r"\[ ?error\]", line) and not EXPECTED_ERRORS.search(line)
+    ]
 
 
 def in_parallel(function, jobs):
@@ -658,10 +664,18 @@ def incomplete(config):
     return sorted({name.lower() for name, text in found if value(text) != "false"})
 
 
-def delivered(text):
-    """The records in such a file, with their time as `date`: `tag: [time, {…}]`."""
+def compare(text, expected):
+    """What such a file contains and what it should, to compare: `tag: [time, {…}]`.
+    The time counts when `expected` has it, as `date`. A field called `date` in
+    a record is something else."""
+    timed = any("date" in record for record in expected)
     found = re.findall(r"(?m)^.*?: \[(\d+)\.\d+, (\{.*\})\]$", text)
-    return [{"date": int(time), **json.loads(record)} for time, record in found]
+    got = [(int(time) if timed else None, json.loads(record)) for time, record in found]
+    want = [(record.get("date"), {k: v for k, v in record.items() if k != "date"}) for record in expected]
+    return tuple(
+        comparable([[time, {k: v.rstrip("\n") if isinstance(v, str) else v for k, v in record.items()}] for time, record in side], True)
+        for side in (got, want)
+    )
 
 
 def for_test(config, task):
@@ -713,11 +727,7 @@ def grade(directory):
             start(IMAGES[0], folder, "test.yaml", seconds=6, writable=out)
             for plugin, expected in task["records"].items():
                 text = "".join(p.read_text() for p in sorted(out.glob(f"{plugin}-*")))
-                timed = any("date" in r for r in expected)
-                got, want = (
-                    comparable([{k: v.rstrip("\n") if isinstance(v, str) else v for k, v in r.items()} for r in rs], timed)
-                    for rs in (delivered(text), expected)
-                )
+                got, want = compare(text, expected)
                 if got != want:
                     wrong(f"{plugin} got {got}, not {want}")
 
