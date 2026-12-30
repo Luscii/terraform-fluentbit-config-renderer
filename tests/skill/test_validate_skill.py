@@ -286,6 +286,8 @@ class CheckerTest(unittest.TestCase):
             "      Log_Key: level\n    - name: opensearch\n      replace_dots: \"off\"\n    - name: http\n      body_key: $msg\n"
         )
         self.assertEqual(check.incomplete(config), ["body_key", "log_key"])
+        # The name of a field, so not a way to turn it off.
+        self.assertEqual(check.incomplete(config.replace("level", '"false"')), ["body_key", "log_key"])
 
     def test_trial(self):
         answers = check.SKILL / "answers"
@@ -300,6 +302,27 @@ class CheckerTest(unittest.TestCase):
         (answers / "5.hcl").write_text((answers / "5.hcl").read_text().replace("(?<time>", "(?:"))
         (answers / "3.hcl").unlink()
         self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 2: `log_key`", "task 4: datadog got", "task 6: the configuration has nothing like", "task 5: http got", "task 3: no module block")
+
+    def test_trial_with_answers_that_are_almost_right(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        for name, right, wrong in (
+            ("1", '"/acme/orders"', '"/acme/orders-old"'),
+            ("2", '{ key = "region"', '{ key = "log_key", value = "false" },\n{ key = "region"'),
+            ("3", '{ key = "port", value = "443" },', ""),
+            # FireLens can't load YAML, the only format with processors, and has its own input.
+            ("4", "outputs_ = [{", 'inputs = [{ name = "forward" }]\n  outputs_ = [{ processors = [{ name = "sql", extra_properties = [{ key = "query", value = "SELECT * FROM STREAM;" }] }],'),
+            ("5", 'value = "443"', 'value = "4430"'),
+        ):  # fmt: skip
+            text = (ROOT / f"tests/skill/answers/{name}.hcl").read_text()
+            self.assertIn(right, text)
+            (answers / f"{name}.hcl").write_text(text.replace(right, wrong, 1))
+        (answers / "6.hcl").write_text((ROOT / "tests/skill/answers/6.hcl").read_text())
+        self.expect(
+            lambda: check.grade(answers),
+            "task 1: the configuration has nothing like", "task 2: `log_key`", "task 3: the configuration has nothing like",
+            "task 4: has an input", "task 4: has no classic files", "task 5: the configuration has nothing like",
+        )  # fmt: skip
 
 
 if __name__ == "__main__":

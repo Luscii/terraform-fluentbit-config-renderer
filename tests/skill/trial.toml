@@ -4,7 +4,8 @@
 # with the answers in <id>.hcl. The answer has to start in Fluent Bit as it is.
 # Then every destination is replaced by a file, and the records are compared.
 #
-#   config   patterns that the rendered YAML has to contain
+#   config   patterns for whole lines that the rendered YAML has to contain, without
+#            the spaces, `- ` and quote around them
 #   path     the log file in the task, replaced by `input`
 #   tag      for FireLens, which adds the input itself: the records' tag
 #   records  what each plugin has to get, from all its outputs together. A line
@@ -76,7 +77,7 @@ domain accepts no document types. We run Fluent Bit 4.2.2. Write the module
 block.
 '''
 path = "/var/log/app/app.log"
-config = ['name: "?opensearch', 'host: "?search.example.com', 'tls: "?(on|true)', 'suppress_type_name: "?(on|true)', 'index: "?app-logs']
+config = ['name: "?opensearch', 'host: "?search.example.com', 'tls: "?(on|true)', 'suppress_type_name: "?(on|true)', 'index: "?app-logs', 'port: "?443']
 input = '''
 Exception in thread "main" java.lang.IllegalStateException: broken
 	at com.example.App.run(App.java:10)
@@ -124,7 +125,7 @@ The token is in the environment variable LOG_TOKEN. We run Fluent Bit 4.2.2.
 Write the module block.
 '''
 path = "/var/log/app/access.log"
-config = ['name: "?http"?$', 'host: "?logs.example.com', 'uri: "?/ingest', 'port: "?443', 'tls: "?(on|true)', 'format: "?json_lines', 'Authorization:? Bearer \$\{LOG_TOKEN\}']
+config = ['name: "?http', 'host: "?logs.example.com', 'uri: "?/ingest', 'port: "?443', 'tls: "?(on|true)', 'format: "?json_lines', 'header: .*"Authorization:? Bearer \$\{LOG_TOKEN\}".*']
 input = '''
 10.0.0.1 [02/Jan/2026:03:04:05 +0000] "GET /orders" 200 12
 10.0.0.2 [02/Jan/2026:03:04:06 +0000] "GET /health" 200 1
@@ -148,9 +149,9 @@ before they leave the machine. We run Fluent Bit 4.2.2. Write the module block.
 '''
 path = "/var/log/app/audit.log"
 config = [
-  'storage.path: "?/var/fluent-bit',
+  'storage.path: "?/var/fluent-bit(/.*)?',
   'storage.type: "?filesystem',
-  'db: "?/var/fluent-bit',
+  'db: "?/var/fluent-bit/.+',
   'retry_limit: "?(no_limits|no_retry_limit|false)',
   'name: "?kinesis_firehose',
   'delivery_stream: "?audit',

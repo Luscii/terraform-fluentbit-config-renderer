@@ -661,7 +661,8 @@ def incomplete(config):
     """The settings in `config` that a file as destination would hide."""
     outputs = config.partition("\n  outputs:\n")[2]
     found = re.findall(rf"(?mi)^      ({'|'.join(INCOMPLETE)}): (.+)$", outputs)
-    return sorted({name.lower() for name, text in found if value(text) != "false"})
+    # Only this one is on or off. The others hold a field, also one called "false".
+    return sorted({name.lower() for name, text in found if name.lower() != "replace_dots" or value(text) != "false"})
 
 
 def compare(text, expected):
@@ -711,11 +712,19 @@ def grade(directory):
             folder = folders["answer"]
             config = (folder / "fluent-bit.yaml").read_text()
             for pattern in task["config"]:
-                if not re.search(pattern, config, re.I | re.M):
+                if not re.search(rf"^ *(?:- )?{pattern}[\"']?$", config, re.I | re.M):
                     wrong(f"the configuration has nothing like {pattern!r}")
             for name in incomplete(config):
                 wrong(f"`{name}` changes the records on their way out of Fluent Bit")
-            running, log = start(IMAGES[0], folder, "fluent-bit.yaml")
+            file = "fluent-bit.yaml"
+            if "tag" in task:
+                if "\n  inputs:\n" in config:
+                    wrong("has an input, while FireLens adds that itself")
+                if (folder / "fluent-bit.conf").exists():
+                    file = "fluent-bit.conf"
+                else:
+                    wrong("has no classic files, and FireLens can't load YAML")
+            running, log = start(IMAGES[0], folder, file)
             if not running or errors(log):
                 wrong("doesn't start:\n    " + "\n    ".join((errors(log) or log.splitlines())[-5:]))
             # Again, with the task's own log lines, and files as destinations.
