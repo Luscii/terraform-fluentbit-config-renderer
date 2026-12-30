@@ -348,8 +348,7 @@ class CheckerTest(unittest.TestCase):
             ("4", '{DD_API_KEY}', '{dd_api_key}'),
             # Fluent Bit takes these the same.
             ("5", '{ key = "tls", value = "on" }', '{ key = "TLS", value = "On" }'),
-            # Not a value that Fluent Bit knows, so it drops the records after one retry.
-            ("6", "no_limits", "no_retry_limit"),
+            ("6", "no_limits", "No_Limits"),
         ):  # fmt: skip
             text = (ROOT / f"tests/skill/answers/{name}.hcl").read_text()
             self.assertIn(right, text)
@@ -357,7 +356,7 @@ class CheckerTest(unittest.TestCase):
         self.expect(
             lambda: check.grade(answers),
             "task 1: the cloudwatch_logs output has nothing like", "task 2: the s3 output has nothing like",
-            "task 3: opensearch got []", "task 4: the datadog output has nothing like", "task 6: the kinesis_firehose output has nothing like",
+            "task 3: opensearch got []", "task 4: the datadog output has nothing like",
         )  # fmt: skip
 
     def test_trial_with_one_wrong_destination(self):

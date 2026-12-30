@@ -57,7 +57,8 @@ outputs_ = [
 `retry_limit` of an output is how often to try **again**: a number, `no_limits` or `no_retries`.
 
 - **The default is 1.** An outage of half a minute then already costs records. The log says `cannot be retried`.
-- **A wrong value, such as `never`, gives one warning and the default of 1.** The value for "keep trying" is `no_limits`.
+- **The value for "keep trying" is `no_limits`.** The module refuses values that Fluent Bit doesn't know, such as `0` or `never`.
+- **The module can't check a variable.** If `$${RETRY_LIMIT}` is empty or wrong, Fluent Bit logs at most a warning and uses the default of 1.
 - With `no_limits`, the queue grows for as long as the destination refuses. Limit it with
   `storage.total_limit_size`, or one bad block can stay forever.
 

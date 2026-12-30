@@ -648,12 +648,16 @@ log = "Either 'log_stream_name' or 'log_stream_prefix' is required"
 # --- delivery.md --------------------------------------------------------------
 
 [[case]]
-id = "retry-limit-wrong-value"
+id = "retry-limit-from-a-variable"
 file = "delivery.md"
-mentions = ["retry_limit", "no_limits"]
-config = 'outputs_ = [{ name = "http", retry_limit = "never" }]'
+mentions = ["$${RETRY_LIMIT}", "no_limits"]
+config = '''
+service  = { flush = "1", grace = 1, extra_properties = [{ key = "scheduler.base", value = "1" }, { key = "scheduler.cap", value = "1" }] }
+outputs_ = [{ name = "http", retry_limit = "$${RETRY_LIMIT}", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "1" }] }]
+'''
 input = "a\n"
-log = "invalid retry_limit|Retry_Limit"
+seconds = 8
+log = "cannot be retried"
 
 [[case]]
 id = "records-dropped-after-one-retry"
