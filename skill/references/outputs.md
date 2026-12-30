@@ -1,6 +1,6 @@
 # Outputs: where records go
 
-Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.2. The warnings were
+Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.1. The warnings were
 tested in both, except where it says "(docs)": that comes from the documentation.
 
 - [Every output](#every-output)

@@ -1,6 +1,6 @@
 # Inputs: where records come from
 
-Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.2. The warnings were
+Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.1. The warnings were
 tested in both, except where it says "(docs)": that comes from the documentation.
 
 - [Every input](#every-input) · [`tail`](#tail): files · [`forward`](#forward): FireLens and other Fluent Bits
@@ -169,7 +169,7 @@ inputs = [
 | `raw_traces` | `false` | Sends traces on as they are, as a log. |
 | `successful_response_code` | `201` | Answer when it worked. |
 
-- **In 4.2.2, your `tag` is ignored**, so a `match` on it fits nothing, unless `tag_from_uri` is `false`. In 5.2.2, your `tag`
+- **In 4.2.2, your `tag` is ignored**, so a `match` on it fits nothing, unless `tag_from_uri` is `false`. In 5.2.1, your `tag`
   wins. Set both to get the same in each version.
 - Filters only work on logs. Use a processor to change metrics or traces.
 

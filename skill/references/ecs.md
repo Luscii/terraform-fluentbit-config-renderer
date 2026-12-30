@@ -1,6 +1,6 @@
 # ECS with FireLens
 
-The warnings about Fluent Bit were tested in 4.2.2 and 5.2.2. What it says about AWS comes from AWS's documentation, except
+The warnings about Fluent Bit were tested in 4.2.2 and 5.2.1. What it says about AWS comes from AWS's documentation, except
 where it says "(tested)".
 
 - [How it works](#how-it-works) · [Complete example](#complete-example) · [Permissions](#permissions) · [Variables and secrets](#variables-and-secrets)
@@ -12,7 +12,8 @@ The application's container has the log driver `awsfirelens`. ECS sends its outp
 same task, and **writes the configuration for it: the input, and one output for each container** from the
 `options` of its log driver. You only add filters and parsers.
 
-The image `public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.2.0` contains Fluent Bit 4.2.2. The word `init` matters: that version
+The image `public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.6.0` contains Fluent Bit 5.2.1, and the older `init-3.2.0` contains 4.2.2.
+The word `init` matters: that image
 downloads your files from S3 when it starts, from the environment variables `aws_fluent_bit_init_s3_1`, `_2` and so
 on. [Image](https://docs.fluentbit.io/manual/installation/downloads/aws-container)
 
@@ -88,7 +89,7 @@ resource "aws_ecs_task_definition" "this" {
   container_definitions = jsonencode([
     {
       name              = "log-router"
-      image             = "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.2.0"
+      image             = "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.6.0"
       essential         = true
       user              = "0"
       memoryReservation = 100

@@ -346,6 +346,24 @@ records = [{ log = "INFO b" }]
 log = ""
 
 [[case]]
+id = "modify-needs-quotes-around-spaces"
+file = "filters.md"
+mentions = ["Without them, 4.2.2 ignores the setting without a message", "and 5.2.1 doesn't start"]
+config = 'filters = [{ name = "modify", extra_properties = [{ key = "set", value = "team Team Orders" }] }]'
+input = "a\n"
+old = { records = [{ log = "a" }], log = "" }
+new = { starts = false, log = "quote values containing spaces" }
+
+[[case]]
+id = "modify-accepts-quotes-around-spaces"
+file = "filters.md"
+mentions = ['\"Team Orders\"']
+config = 'filters = [{ name = "modify", extra_properties = [{ key = "set", value = "team \"Team Orders\"" }] }]'
+input = "a\n"
+records = [{ log = "a", team = "Team Orders" }]
+log = ""
+
+[[case]]
 id = "lua-error-lets-the-block-through"
 file = "filters.md"
 mentions = ["lets the whole block through unchanged in 4.2.2", "pcall"]

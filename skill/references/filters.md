@@ -1,6 +1,6 @@
 # Filters: drop, change and enrich records
 
-Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.2. The warnings were
+Defaults are those of Fluent Bit 4.2.2; "5.x" marks what differs in 5.2.1. The warnings were
 tested in both, except where it says "(docs)": that comes from the documentation.
 
 - [Which filter](#which-filter) · [Every filter](#every-filter)
@@ -99,7 +99,8 @@ filters = [
 
 - **`rename` does nothing when the new name already exists**, and both fields stay. Use `hard_rename`.
 - **`add` doesn't change an existing field.** Use `set`.
-- Put a value with spaces between quotes: `\"Team Orders\"`. In 5.2.2, Fluent Bit doesn't start without them (docs).
+- **Put a value with spaces between quotes**: `\"Team Orders\"`. Without them, 4.2.2 ignores the setting without a message,
+  and 5.2.1 doesn't start.
 - It only changes fields at the top. For a field inside another one, use `nest` first, or `lua`.
 - Conditions: `Key_exists`, `Key_does_not_exist`, `Key_value_equals`, `Key_value_does_not_equal`, `Key_value_matches`,
   `Key_value_does_not_match` and more: see the page.
@@ -270,7 +271,7 @@ left. The new tag can use `$0`, `$1` (groups in the pattern), `$TAG` and `$field
 
 - **There has to be an output whose `match` fits the new tag.** Otherwise those records are lost, without a message.
 - **When the input has [routes](processors-and-routes.md#routes), `match` has to be the name of a route**, not the tag of the input.
-- **The new tag must not fit the filter's own `match`**, so don't use `*` there. In 4.2.2 those records are lost; 5.2.2
+- **The new tag must not fit the filter's own `match`**, so don't use `*` there. In 4.2.2 those records are lost; 5.2.1
   refuses to change the tag. Both log a warning about an infinite loop.
 - The value has to be text, not a number (docs).
 - In YAML, [routes](processors-and-routes.md) do this with less risk.

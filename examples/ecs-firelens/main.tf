@@ -119,7 +119,7 @@ resource "aws_ecs_task_definition" "this" {
   container_definitions = jsonencode([
     {
       name      = "log-router"
-      image     = "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.2.0"
+      image     = "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.6.0"
       essential = true
       user      = "0"
       firelensConfiguration = {

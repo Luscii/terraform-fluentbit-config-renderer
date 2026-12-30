@@ -1,6 +1,6 @@
 # Delivery: lose as little as possible
 
-The warnings were tested in Fluent Bit 4.2.2 and 5.2.2, except where it says "(docs)": that comes from the
+The warnings were tested in Fluent Bit 4.2.2 and 5.2.1, except where it says "(docs)": that comes from the
 documentation.
 
 - [What happens by default](#what-happens-by-default) · [Retries](#retries) · [Memory](#memory) · [Disk](#disk) · [Rejected records](#rejected-records)
@@ -204,7 +204,7 @@ In `extra_properties`:
 | `hot_reload` | `off` | Reads the configuration again without a restart. |
 | `json.escape_unicode` | `true` | `false` writes `é` instead of `\u00e9`. |
 
-**A name that doesn't exist is ignored here**: without a message in 4.2.2, with a warning in 5.2.2. `fluent-bit -J`
+**A name that doesn't exist is ignored here**: without a message in 4.2.2, with a warning in 5.2.1. `fluent-bit -J`
 doesn't list these either, so compare them with the page.
 
 ## Speed
