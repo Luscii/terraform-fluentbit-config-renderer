@@ -7,10 +7,16 @@
 #   expected.jsonl  records Fluent Bit must emit on stdout, in order
 #
 #   firelens.conf   optional: makes it an ECS case (see below)
+#   yaml-only       optional: the case uses processors or routes, which classic
+#                   format does not have
 #   *.conf          optional: other files the case refers to, in /case
 #
 # Each case runs in classic and YAML format on every image. A case passes when
 # the emitted records equal expected.jsonl and Fluent Bit logs no error.
+#
+# Outputs write independently of each other. To show which one received a
+# record, let each output add a field `output` with a processor; the records are
+# sorted by that field, and keep their order within one output.
 #
 # An ECS case follows the startup on ECS instead: the AWS init image combines
 # firelens.conf (the inputs and outputs FireLens generates) with the rendered
@@ -51,7 +57,7 @@ cleanup() {
 trap cleanup EXIT
 
 render() { # case
-  local dir="$WORK/$1" output
+  local dir="$WORK/$1" output outputs="yaml_config:fluent-bit.yaml"
   mkdir -p "$dir"
   cp "$CASES_DIR/$1/input.log" "$dir/"
   # firelens.conf, and files the case itself refers to
@@ -63,7 +69,8 @@ render() { # case
     touch "$dir/render-failed"
     return 0
   fi
-  for output in classic_config:fluent-bit.conf classic_parsers_config:parsers.conf yaml_config:fluent-bit.yaml; do
+  [ -e "$CASES_DIR/$1/yaml-only" ] || outputs="classic_config:fluent-bit.conf classic_parsers_config:parsers.conf $outputs"
+  for output in $outputs; do
     terraform -chdir="$ROOT" output -state="$dir/terraform.tfstate" -raw "${output%%:*}" >"$dir/${output##*:}"
   done
   # Containers may run as another user than the one that owns the temp dir.
@@ -72,7 +79,7 @@ render() { # case
 
 normalize() { # keep `date` only when the case asserts on it; compare in ms
   local keep_date="$1"
-  jq -cS --argjson keep "$keep_date" 'if $keep then .date |= (. * 1000 | round) else del(.date) end'
+  jq -cS -s --argjson keep "$keep_date" 'sort_by(.output)[] | if $keep then .date |= (. * 1000 | round) else del(.date) end'
 }
 
 run_case() { # case format image result-file
@@ -147,7 +154,7 @@ RUNS="$(
       echo "$case ecs $ECS_INIT_IMAGE"
     else
       for image in $IMAGES; do
-        echo "$case classic $image"
+        [ -e "$CASES_DIR/$case/yaml-only" ] || echo "$case classic $image"
         echo "$case yaml $image"
       done
     fi
