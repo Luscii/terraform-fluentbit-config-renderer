@@ -11,4 +11,4 @@ terraform output -raw yaml_config > fluent-bit.yaml
 fluent-bit -c fluent-bit.yaml
 ```
 
-Applying it creates no resources. Running Fluent Bit with it writes to CloudWatch Logs and S3, so that needs AWS credentials and an existing bucket.
+Applying it creates no resources. Running Fluent Bit with it writes to CloudWatch Logs and S3, so that needs AWS credentials, an existing bucket and an existing log group, `/my-app/alerts`. Without the log group, the errors never arrive. Create it in Terraform, or let Fluent Bit do it with `auto_create_group` set to `true`.
