@@ -686,11 +686,17 @@ def compare(text, expected):
     )
 
 
+def has(config, pattern, indent):
+    """Is there a line `key: value` like this? Capitals only count in the value."""
+    key, _, value = pattern.partition(": ")
+    return re.search(rf"^{indent}(?i:{key}): {value}[\"']?$", config, re.M)
+
+
 def for_test(config, task):
     """Read the task's own log lines, from the start, and keep no state."""
     config = re.sub(r"(?mi)^\s+(db\S*|read_from_head|(emitter_)?storage\.\S+): .*\n", "", config)
     if "path" in task:
-        config = re.sub(rf'(?mi)^      path: "?{re.escape(task["path"])}\*?"?$', "      path: /case/input.log\n      read_from_head: true", config)
+        config = re.sub(rf'(?m)^      (?i:path): "?{re.escape(task["path"])}\*?"?$', "      path: /case/input.log\n      read_from_head: true", config)
     if "tag" in task:  # the input comes from FireLens, so the answer has none
         source = f"  inputs:\n    - name: tail\n      tag: {task['tag']}\n      path: /case/input.log\n      read_from_head: true\n      parser: test_json\n"
         config = config.replace("pipeline:\n", "pipeline:\n" + source, 1)
@@ -721,10 +727,10 @@ def grade(directory):
             # Each output on its own, because the records of one plugin are added up.
             for plugin, block in outputs(config):
                 for pattern in task["outputs"].get(plugin, []):
-                    if not re.search(rf"^      {pattern}[\"']?$", block, re.I | re.M):
+                    if not has(block, pattern, "      "):
                         wrong(f"the {plugin} output has nothing like {pattern!r}")
             for pattern in task.get("config", []):
-                if not re.search(rf"^ *(?:- )?{pattern}[\"']?$", config, re.I | re.M):
+                if not has(config, pattern, " *(?:- )?"):
                     wrong(f"the configuration has nothing like {pattern!r}")
             for name in incomplete(config):
                 wrong(f"`{name}` changes the records on their way out of Fluent Bit")
