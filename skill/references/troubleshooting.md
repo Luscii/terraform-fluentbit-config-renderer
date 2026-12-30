@@ -168,7 +168,8 @@ The first `[error]` says why. The ones after it are a result.
 | Something about `storage.path` | `storage_type = "filesystem"` without `storage_path` in `service` |
 | `parser 'json' not registered` with `[multiline]` | The built-in `json` for several lines is 5.x |
 
-On ECS, also look at the reason why the task stopped. If the log is empty, the init image couldn't read its files from S3.
+On ECS, also look at the reason why the task stopped. `level=fatal` with `Cannot download … from s3` means that the init image couldn't read a
+file: check its name and the task role. [The exit code is 0 then](ecs.md#what-goes-wrong).
 
 ## Messages
 
