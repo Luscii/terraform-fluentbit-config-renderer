@@ -8,7 +8,8 @@
 #   path     the log file in the task, replaced by `input`
 #   tag      for FireLens, which adds the input itself: the records' tag
 #   records  what each plugin has to get, from all its outputs together. A line
-#            break at the end of a value does not count
+#            break at the end of a value does not count. With `date`, the time of
+#            the record counts too, in whole seconds
 #
 # For "review" and "diagnose", `finds` is what the answer has to say. A person or
 # a second assistant judges that.
@@ -36,7 +37,11 @@ input = '''
 {"time":"2026-01-02T03:04:06Z","level":"debug","msg":"details"}
 {"time":"2026-01-02T03:04:07Z","level":"error","msg":"failed"}
 '''
-records = { cloudwatch_logs = [{ level = "info", msg = "started" }, { level = "error", msg = "failed" }] }
+[task.records]
+cloudwatch_logs = [
+  { date = 1767323045, level = "info", msg = "started" },
+  { date = 1767323047, level = "error", msg = "failed" },
+]
 
 [[task]]
 id = 2
@@ -126,8 +131,8 @@ input = '''
 '''
 [task.records]
 http = [
-  { client = "10.0.0.1", method = "GET", path = "/orders", status = 200, duration_ms = 12 },
-  { client = "10.0.0.3", method = "POST", path = "/orders", status = 500, duration_ms = 7 },
+  { date = 1767323045, client = "10.0.0.1", method = "GET", path = "/orders", status = 200, duration_ms = 12 },
+  { date = 1767323047, client = "10.0.0.3", method = "POST", path = "/orders", status = 500, duration_ms = 7 },
 ]
 
 [[task]]

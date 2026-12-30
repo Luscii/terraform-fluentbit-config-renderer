@@ -193,8 +193,12 @@ If the output is in the log driver's `options`, use `secretOptions` there: `{ na
 - **Stack traces arrive line by line.** Use the same filter, with `multiline.parser`.
 - **Records lose `container_name` and `ecs_cluster`.** The `parser` filter needs `reserve_data`.
 - **When Fluent Bit stops, the task stops**, if it is `essential`. That is right: otherwise the application runs on without logs.
-- **Fluent Bit is killed for memory.** FireLens makes the input itself. Set `log-driver-buffer-limit` in the `options` of the application's
-  log driver, and give Fluent Bit enough `memoryReservation`.
+- **Fluent Bit is killed for memory.** Raise `memoryReservation` of the log router. ECS makes the input itself, and since agent 1.89.0 with a
+  `mem_buf_limit` of half that number (25 MB without a reservation or `memory`; from the agent's source). Older agents set no limit. An input that you
+  add needs its own `mem_buf_limit`.
+- **Records are missing when the destination is slow.** At that limit the input pauses, and records wait in Docker, outside Fluent Bit. Only that
+  second buffer is what `log-driver-buffer-limit` sets, in the `options` of the application's log driver, as a number of records (docs). Above it,
+  records are lost.
 - **The last records are missing after a deployment.** Raise `grace` in `service` and `stopTimeout` of the container: see
   [delivery.md](delivery.md#stopping).
 

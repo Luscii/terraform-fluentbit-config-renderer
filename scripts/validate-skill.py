@@ -240,13 +240,14 @@ KINDS = {
 
 
 def schema(image):
-    """{kind: {plugin: {setting: default}}} of one version."""
+    """{kind: {plugin: {setting: default}}} of one version, and under "shared" the
+    settings that a kind of plugin has in common: {kind: {setting: {defaults}}}."""
     done = run("docker", "run", "--rm", "--entrypoint", "/fluent-bit/bin/fluent-bit", image, "-J")
     try:
         data = json.loads(done.stdout[done.stdout.index("{") :])
     except ValueError:
         sys.exit(f"{image} doesn't print its settings: {done.stderr[:500]}")
-    return {
+    found = {
         kind: {
             plugin["name"]: {
                 p["name"].lower(): p.get("default")
@@ -257,6 +258,13 @@ def schema(image):
         }
         for kind in ("inputs", "filters", "processors", "outputs")
     }
+    found["shared"] = {kind: {} for kind in found}
+    for kind, settings in found["shared"].items():
+        for plugin in data[kind]:
+            for group, properties in plugin["properties"].items():
+                for p in properties if group != "options" else ():  # the plugin's own
+                    settings.setdefault(p["name"].lower(), set()).add(value(p.get("default")))
+    return found
 
 
 def value(text):
@@ -322,7 +330,7 @@ def check_tables():
                 have = [v[kind].get(plugin[1]) or v["filters"].get(plugin[1], {}) for v in (old, new)]
             else:
                 group = title.split()[0].lower() + "s"
-                have = [{k: d for p in v[group].values() for k, d in p.items()} for v in (old, new)]
+                have = [v["shared"][group] for v in (old, new)]
             for name in (n.lower() for n in names):
                 if name not in have[1]:
                     problem(where, f"`{name}` doesn't exist in {IMAGES[1]}")
@@ -330,12 +338,21 @@ def check_tables():
                     problem(where, f"`{name}` also exists in {IMAGES[0]}")
                 elif not newer and name not in have[0]:
                     problem(where, f"`{name}` doesn't exist in {IMAGES[0]}; say which version has it")
-                elif title == "Setting" and len(cells) > 2:
-                    # "`1`" or "`1`, 5.x: `3`"
+                elif len(cells) > 2:
+                    # "`1`" or "`1`, 5.x: `3`", and "varies" for a shared setting
                     first, _, second = cells[1].partition("5.x:")
                     for text, version, image in ((first.strip(" ,"), have[0], IMAGES[0]), (second or first.strip(" ,"), have[1], IMAGES[1])):
-                        if name in version and value(text) != value(version[name]):
-                            problem(where, f"the default of `{name}` is {version[name]!r} in {image}, not {text}")
+                        if name not in version:
+                            continue
+                        default = version[name]
+                        if isinstance(default, set):
+                            if len(default) > 1:
+                                if value(text) != "varies":
+                                    problem(where, f"the default of `{name}` differs per plugin in {image}: write `varies`, not {text}")
+                                continue
+                            default = {"true": "on", "false": "off"}.get(*default, *default)
+                        if value(text) != value(default):
+                            problem(where, f"the default of `{name}` is {default!r} in {image}, not {text}")
     check_service(service)
     if not settings:
         problem("skill/", "has no tables with settings")
@@ -450,8 +467,9 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
 
 
 def errors(log):
-    """Errors that say something about the configuration, before we stopped it."""
-    return [line for line in log.partition("[engine] caught signal")[0].splitlines() if re.search(r"\[ ?error\]", line) and not EXPECTED_ERRORS.search(line)]
+    """Errors that say something about the configuration, before we stopped it. An
+    unknown service setting is only a warning, and only in the newest version."""
+    return [line for line in log.partition("[engine] caught signal")[0].splitlines() if re.search(r"\[ ?error\]|unknown service property", line) and not EXPECTED_ERRORS.search(line)]
 
 
 def in_parallel(function, jobs):
@@ -618,8 +636,26 @@ def to_files(config):
             if keep:
                 lines.append(line)
         file = f"{plugin}-{count[plugin]}"
-        out += ["    - name: file", "      path: /out", f"      file: {file}", "      format: plain", *lines]
+        out += ["    - name: file", "      path: /out", f"      file: {file}", *lines]
     return head + "\n  outputs:\n" + "\n".join(out) + "\n"
+
+
+# Output settings of the plugins in the tasks that leave out fields or rename them.
+# `provider` of datadog isn't one: it turns fields into tags.
+INCOMPLETE = ("log_key", "body_key", "headers_key", "replace_dots")
+
+
+def incomplete(config):
+    """The settings in `config` that a file as destination would hide."""
+    outputs = config.partition("\n  outputs:\n")[2]
+    found = re.findall(rf"(?mi)^      ({'|'.join(INCOMPLETE)}): (.+)$", outputs)
+    return sorted({name.lower() for name, text in found if value(text) != "false"})
+
+
+def delivered(text):
+    """The records in such a file, with their time as `date`: `tag: [time, {…}]`."""
+    found = re.findall(r"(?m)^.*?: \[(\d+)\.\d+, (\{.*\})\]$", text)
+    return [{"date": int(time), **json.loads(record)} for time, record in found]
 
 
 def for_test(config, task):
@@ -657,6 +693,8 @@ def grade(directory):
             for pattern in task["config"]:
                 if not re.search(pattern, config, re.I | re.M):
                     wrong(f"the configuration has nothing like {pattern!r}")
+            for name in incomplete(config):
+                wrong(f"`{name}` changes the records on their way out of Fluent Bit")
             running, log = start(IMAGES[0], folder, "fluent-bit.yaml")
             if not running or errors(log):
                 wrong("doesn't start:\n    " + "\n    ".join((errors(log) or log.splitlines())[-5:]))
@@ -669,9 +707,10 @@ def grade(directory):
             start(IMAGES[0], folder, "test.yaml", seconds=6, writable=out)
             for plugin, expected in task["records"].items():
                 text = "".join(p.read_text() for p in sorted(out.glob(f"{plugin}-*")))
+                timed = any("date" in r for r in expected)
                 got, want = (
-                    sorted(json.dumps({k: v.rstrip("\n") if isinstance(v, str) else v for k, v in r.items()}, sort_keys=True) for r in rs)
-                    for rs in (records(text), expected)
+                    comparable([{k: v.rstrip("\n") if isinstance(v, str) else v for k, v in r.items()} for r in rs], timed)
+                    for rs in (delivered(text), expected)
                 )
                 if got != want:
                     wrong(f"{plugin} got {got}, not {want}")

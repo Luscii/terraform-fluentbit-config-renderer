@@ -125,7 +125,11 @@ class CheckerTest(unittest.TestCase):
             "\n| Input setting | Default |\n|---|---|\n| `mem_buf_limit` | |\n"
             "\n| Service setting | Default |\n|---|---|\n| `storage.metrics` | |\n",
         )
-        self.write("references/outputs.md", "| Output setting | |\n|---|---|\n| `throttle` (5.1+) | |\n")
+        self.write(
+            "references/outputs.md",
+            "| Output setting | Default | |\n|---|---|---|\n| `throttle` (5.1+) | `false` | |\n| `tls.verify_hostname` | `off` | |\n",
+        )
+        self.write("references/delivery.md", "| Input setting | Default | |\n|---|---|---|\n| `net.io_timeout` | `0s`, 5.x: varies | |\n")
         self.expect(check.check_tables)
 
     def test_no_tables(self):
@@ -149,6 +153,18 @@ class CheckerTest(unittest.TestCase):
             "`retry_limit` also exists",
         )
 
+    def test_wrong_defaults_of_shared_settings(self):
+        self.write(
+            "references/delivery.md",
+            "| Output setting | Default | |\n|---|---|---|\n| `tls.verify_hostname` | `on` | |\n"
+            "\n| Input setting | Default | |\n|---|---|---|\n| `net.io_timeout` | `0s` | |\n",
+        )
+        self.expect(
+            check.check_tables,
+            *["the default of `tls.verify_hostname` is 'off'"] * 2,  # one for each version
+            "the default of `net.io_timeout` differs per plugin in fluent/fluent-bit",
+        )
+
     # examples
 
     def test_examples(self):
@@ -164,6 +180,11 @@ class CheckerTest(unittest.TestCase):
         )
         # The first one: two versions, two formats.
         self.expect(check.check_examples, *["unknown configuration property 'regexp'"] * 4, "formatted", "isn't about this module", "unknown kind")
+
+    def test_example_with_an_unknown_service_setting(self):
+        self.write("references/a.md", '```hcl\nservice = { extra_properties = [{ key = "storage.metric", value = "on" }] }\n```\n')
+        # Only the newest version says so, in both formats.
+        self.expect(check.check_examples, *["unknown service property 'storage.metric'"] * 2)
 
     def test_example_that_terraform_refuses(self):
         self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')
@@ -205,6 +226,13 @@ class CheckerTest(unittest.TestCase):
         self.assertIn("path: /case/input.log\n", changed)
         self.assertNotIn("storage.type", changed)
 
+    def test_settings_that_leave_out_fields(self):
+        config = (
+            "pipeline:\n  filters:\n    - name: x\n      log_key: a\n  outputs:\n    - name: s3\n      region: eu-west-1\n"
+            "      Log_Key: level\n    - name: opensearch\n      replace_dots: \"off\"\n    - name: http\n      body_key: $msg\n"
+        )
+        self.assertEqual(check.incomplete(config), ["body_key", "log_key"])
+
     def test_trial(self):
         answers = check.SKILL / "answers"
         answers.mkdir()
@@ -214,8 +242,10 @@ class CheckerTest(unittest.TestCase):
         (answers / "1.hcl").write_text((answers / "1.hcl").read_text().replace("level debug", "level info"))
         (answers / "4.hcl").write_text((answers / "4.hcl").read_text().replace("reserve_data", "preserve_key"))
         (answers / "6.hcl").write_text((answers / "6.hcl").read_text().replace("no_limits", "3"))
-        (answers / "5.hcl").unlink()
-        self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 4: datadog got", "task 6: the configuration has nothing like", "task 5: no module block")
+        (answers / "2.hcl").write_text((answers / "2.hcl").read_text().replace('{ key = "bucket"', '{ key = "log_key", value = "msg" },\n{ key = "bucket"'))
+        (answers / "5.hcl").write_text((answers / "5.hcl").read_text().replace("(?<time>", "(?:"))
+        (answers / "3.hcl").unlink()
+        self.expect(lambda: check.grade(answers), "task 1: cloudwatch_logs got", "task 2: `log_key`", "task 4: datadog got", "task 6: the configuration has nothing like", "task 5: http got", "task 3: no module block")
 
 
 if __name__ == "__main__":

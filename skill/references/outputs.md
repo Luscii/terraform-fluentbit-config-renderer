@@ -347,7 +347,7 @@ outputs_ = [
       { key = "port", value = "443" },
       { key = "tls", value = "on" },
       { key = "logs_uri", value = "/v1/logs" },
-      { key = "logs_body_key", value = "message" },
+      { key = "logs_body_key", value = "$message" },
       { key = "logs_body_key_attributes", value = "true" },
       { key = "header", value = "Authorization Bearer $${OTEL_TOKEN}" },
     ]
@@ -360,7 +360,7 @@ outputs_ = [
 | `logs_uri` | `/v1/logs` | Path for logs. |
 | `metrics_uri` | `/v1/metrics` | Path for metrics. |
 | `traces_uri` | `/v1/traces` | Path for traces. |
-| `logs_body_key` | none | Field that becomes the text of the log. |
+| `logs_body_key` | none | Field that becomes the text of the log, such as `$message`. |
 | `logs_body_key_attributes` | `false` | The other fields become attributes. |
 | `header` | none | `Name value`. May repeat. |
 | `grpc` | `off` | Uses gRPC. |

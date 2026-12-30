@@ -420,12 +420,19 @@ multiline_parsers = [{
   type          = "regex"
   flush_timeout = "1000"
   rules = [
+    { state = "start_state", regex = "/^Traceback /", next_state = "traceback" },
     { state = "start_state", regex = "/^\\S/", next_state = "cont" },
-    { state = "cont", regex = "/^(\\s|Caused by: |Suppressed: |Traceback |[\\w.$]+(Exception|Error)\\b)/", next_state = "cont" },
+    { state = "cont", regex = "/^Traceback /", next_state = "traceback" },
+    { state = "cont", regex = "/^(\\s|$|Caused by: |Suppressed: |During handling of the above |The above exception was |[\\w.$]+(Exception|Error)\\b)/", next_state = "cont" },
+    { state = "traceback", regex = "/^\\s/", next_state = "traceback" },
+    { state = "traceback", regex = "/^[\\w.]+(:|$)/", next_state = "cont" },
   ]
 }]
 '''
 input = """
+Traceback (most recent call last):
+  File f
+StopIteration
 2026-01-02 ERROR a
 java.lang.IllegalStateException: b
 \tat c
@@ -436,12 +443,34 @@ Traceback (most recent call last):
 ValueError: g
 Exception in thread "main" java.lang.IllegalStateException: h
 \tat i
+2026-01-02 ERROR j
+Traceback (most recent call last):
+  File f
+Exception: k
+2026-01-02 ERROR l
+Traceback (most recent call last):
+  File f
+KeyboardInterrupt
+INFO:root:m
+Traceback (most recent call last):
+  File f
+app.models.User.DoesNotExist: n
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File f
+SystemExit: 1
 ready
 """
 records = [
+  { log = "Traceback (most recent call last):\n  File f\nStopIteration\n" },
   { log = "2026-01-02 ERROR a\njava.lang.IllegalStateException: b\n\tat c\nCaused by: com.acme.Late: d\n" },
   { log = "2026-01-02 ERROR e\nTraceback (most recent call last):\n  File f\nValueError: g\n" },
   { log = "Exception in thread \"main\" java.lang.IllegalStateException: h\n\tat i\n" },
+  { log = "2026-01-02 ERROR j\nTraceback (most recent call last):\n  File f\nException: k\n" },
+  { log = "2026-01-02 ERROR l\nTraceback (most recent call last):\n  File f\nKeyboardInterrupt\n" },
+  { log = "INFO:root:m\nTraceback (most recent call last):\n  File f\napp.models.User.DoesNotExist: n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File f\nSystemExit: 1\n" },
   { log = "ready\n" },
 ]
 

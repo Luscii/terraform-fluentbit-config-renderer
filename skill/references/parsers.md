@@ -140,7 +140,8 @@ Often a second `parser` filter on that field is easier to follow.
 
 A stack trace is many lines but one message. **For an application's log, use these rules of your own.** They
 keep the log line and its stack trace together, for Java and Python, whatever the log line starts with: a line that starts
-with a space, `Caused by`, `Traceback` or the name of an exception belongs to the line before it.
+with a space, `Caused by`, `Traceback` or the name of an exception belongs to the line before it. The state `traceback` is there because the
+exception of Python can have any name, such as `KeyboardInterrupt`: it is the first line after the indented ones.
 
 ```hcl
 inputs = [
@@ -160,8 +161,12 @@ multiline_parsers = [
     type          = "regex"
     flush_timeout = "1000"
     rules = [
+      { state = "start_state", regex = "/^Traceback /", next_state = "traceback" },
       { state = "start_state", regex = "/^\\S/", next_state = "cont" },
-      { state = "cont", regex = "/^(\\s|Caused by: |Suppressed: |Traceback |[\\w.$]+(Exception|Error)\\b)/", next_state = "cont" },
+      { state = "cont", regex = "/^Traceback /", next_state = "traceback" },
+      { state = "cont", regex = "/^(\\s|$|Caused by: |Suppressed: |During handling of the above |The above exception was |[\\w.$]+(Exception|Error)\\b)/", next_state = "cont" },
+      { state = "traceback", regex = "/^\\s/", next_state = "traceback" },
+      { state = "traceback", regex = "/^[\\w.]+(:|$)/", next_state = "cont" },
     ]
   },
 ]
