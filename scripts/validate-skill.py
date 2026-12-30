@@ -553,6 +553,9 @@ def check_cases(cases):
     source = '\ninputs = [{\n  name = "tail"\n  extra_properties = [\n    { key = "path", value = "/case/input.log" },\n    { key = "read_from_head", value = "true" },\n%s  ]\n}]\n'
     modules = {}
     for name, case in cases.items():
+        # Nothing also comes out when Fluent Bit reads nothing.
+        if [] in (part.get("records") for part in (case, case.get("old", {}), case.get("new", {}))):
+            problem(f"warning {name}", "needs at least one record; let another output or line show that Fluent Bit reads the input")
         parser = '    { key = "parser", value = "json" },\n' if case.get("json") else ""
         text = case["config"]
         if parser and not re.search(r"^parsers\s*=", text, re.M):

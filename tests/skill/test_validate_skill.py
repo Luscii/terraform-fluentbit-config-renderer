@@ -180,6 +180,11 @@ class CheckerTest(unittest.TestCase):
             *["the records are"] * 2, *["doesn't log 'x'"] * 2, *["keeps running"] * 2,
         )  # fmt: skip
 
+    def test_warnings_that_expect_no_records(self):
+        case = {"config": 'filters = [{ name = "grep", extra_properties = [{ key = "exclude", value = "log a" }] }]', "input": "a\n"}
+        self.expect(lambda: check.check_cases({"nothing": {**case, "records": []}}), "needs at least one record")
+        self.expect(lambda: check.check_cases({"nothing": {**case, "old": {"records": []}}}), "needs at least one record")
+
     # trial
 
     def test_records_in_any_order(self):

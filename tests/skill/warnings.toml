@@ -9,7 +9,7 @@
 #   json      true: that tail input parses its lines as JSON
 #   input     the log lines; repeat: how many times
 #   records   what comes out, in any order, without `date` unless a record here
-#             has one
+#             has one. At least one: nothing also comes out if nothing is read
 #   log       pattern for the warnings and errors; "" means there are none
 #   starts    false: Fluent Bit stops
 #   old, new  what is different in the version ECS runs, or in the newest one
@@ -21,10 +21,22 @@ id = "match-without-tag"
 file = "SKILL.md"
 mentions = ["match"]
 config = '''
-inputs   = [{ name = "dummy", tag = "app.log" }]
-outputs_ = [{ name = "stdout", match = "apps.*", extra_properties = [{ key = "format", value = "json_lines" }] }]
+inputs = [{
+  name             = "tail"
+  tag              = "app.log"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+}]
+outputs_ = [
+  for match in ["apps.*", "app.*"] : {
+    name             = "stdout"
+    match            = match
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = match }] }]
+  }
+]
 '''
-records = []
+input = "a\n"
+records = [{ log = "a", to = "app.*" }]
 log = ""
 
 [[case]]
@@ -84,14 +96,24 @@ id = "filters-run-in-order"
 file = "SKILL.md"
 mentions = ["order"]
 config = '''
+inputs = [
+  for tag in ["grep-first", "parser-first"] : {
+    name             = "tail"
+    tag              = tag
+    extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  }
+]
 filters = [
-  { name = "grep", extra_properties = [{ key = "regex", value = "level error" }] },
+  { name = "grep", match = "grep-first", extra_properties = [{ key = "regex", value = "level error" }] },
   { name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "json" }] },
+  { name = "grep", match = "parser-first", extra_properties = [{ key = "regex", value = "level error" }] },
+  { name = "modify", match = "grep-first", extra_properties = [{ key = "Add", value = "order grep-first" }] },
+  { name = "modify", match = "parser-first", extra_properties = [{ key = "Add", value = "order parser-first" }] },
 ]
 parsers = [{ name = "json", format = "json" }]
 '''
 input = "{\"level\":\"error\"}\n"
-records = []
+records = [{ level = "error", order = "parser-first" }]
 log = ""
 
 # --- inputs.md ----------------------------------------------------------------
@@ -100,9 +122,18 @@ log = ""
 id = "tail-starts-at-the-end"
 file = "inputs.md"
 mentions = ["read_from_head"]
-config = 'inputs = [{ name = "tail", extra_properties = [{ key = "path", value = "/case/input.log" }] }]'
+config = '''
+inputs = [
+  { name = "tail", tag = "default", extra_properties = [{ key = "path", value = "/case/input.log" }] },
+  { name = "tail", tag = "from-head", extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }] },
+]
+filters = [
+  { name = "modify", match = "default", extra_properties = [{ key = "Add", value = "tail default" }] },
+  { name = "modify", match = "from-head", extra_properties = [{ key = "Add", value = "tail from-head" }] },
+]
+'''
 input = "already there\n"
-records = []
+records = [{ log = "already there", tail = "from-head" }]
 log = ""
 
 [[case]]
@@ -322,13 +353,17 @@ inputs = [{
 }]
 filters = [{ name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "json" }] }]
 outputs_ = [
-  { name = "stdout", alias = "errors", extra_properties = [{ key = "format", value = "json_lines" }] },
-  { name = "null", alias = "rest" },
+  for alias in ["errors", "rest"] : {
+    name             = "stdout"
+    alias            = alias
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = alias }] }]
+  }
 ]
 parsers = [{ name = "json", format = "json" }]
 '''
 input = "{\"level\":\"error\"}\n"
-records = []
+records = [{ level = "error", to = "rest" }]
 log = ""
 
 [[case]]
@@ -501,12 +536,16 @@ inputs = [{
   ]
 }]
 outputs_ = [
-  { name = "stdout", alias = "errors", extra_properties = [{ key = "format", value = "json_lines" }] },
-  { name = "null", alias = "rest" },
+  for alias in ["errors", "rest"] : {
+    name             = "stdout"
+    alias            = alias
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = alias }] }]
+  }
 ]
 '''
 input = "ERROR a\n"
-records = []
+records = [{ log = "ERROR a", to = "rest" }]
 
 # The module refuses an output in two routes of one input (tests/routes.tftest.hcl),
 # because Fluent Bit loses records there. This is the alternative.
