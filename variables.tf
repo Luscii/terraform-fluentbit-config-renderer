@@ -644,6 +644,18 @@ variable "parsers" {
   }
 
   validation {
+    condition     = length(distinct([for p in var.parsers : trimspace(p.name)])) == length(var.parsers)
+    error_message = "Each parser needs a name of its own: Fluent Bit doesn't start when two parsers have the same name."
+  }
+
+  validation {
+    condition = alltrue([
+      for p in var.parsers : p.time_offset == null ? true : can(regex("^([+-][01][0-9]:?[0-5][0-9]|Z)$", p.time_offset))
+    ])
+    error_message = "time_offset must be hours and minutes, such as +0200 or -05:30, or Z."
+  }
+
+  validation {
     condition = alltrue(flatten([
       for s in var.parsers : [
         for p in s.extra_properties :

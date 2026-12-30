@@ -158,14 +158,15 @@ See [examples/routing](./examples/routing/).
 - a `regex` parser without a `regex`
 - multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
 - an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
-- a line break in a value, except in a processor
+- a line break in a value, except in a processor, and an empty value in any attribute
+- two parsers with the same name, and a `time_offset` that isn't like `+0200`
 - a route to an alias that doesn't exist, isn't unique, or is also a name that Fluent Bit uses for another output, an output in two routes of one input, and an output that no route uses
 - a missing default route
 - an input with routes that Fluent Bit 4.2 can confuse with another input
-- an empty `alias` of an input or output, or one with spaces around it
+- an `alias` of an input or output with spaces around it
 - a condition with an unknown `op`, a field without `$`, or a `${VAR}`, which Fluent Bit doesn't replace there
 
-Plugin names and plugin settings are not checked. For those, run the rendered files through Fluent Bit. The same goes for a regular expression in a condition: if Fluent Bit can't read it, the condition never matches and you get no error.
+Plugin names, plugin settings and regular expressions are not checked. For those, run the rendered files through Fluent Bit. If it can't read a regular expression in a condition, the condition never matches and you get no error.
 
 ## Examples
 

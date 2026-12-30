@@ -136,7 +136,7 @@ asserting each section renders correctly and independently.
   the value as provided, except for the fields of a multiline rule:
   classic format needs those in double quotes, so the module quotes
   them and escapes quotes inside. YAML values are quoted strings.
-  A line break in a value is rejected.
+  A line break in a value and an empty value are rejected.
 - What happens when duplicate keys exist within a section (valid in
   Fluent Bit, e.g., multiple `rule` entries in MULTILINE_PARSER)?
   The module MUST render each entry on its own line.
