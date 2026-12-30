@@ -16,10 +16,10 @@ terraform fmt -recursive
 terraform init
 terraform validate
 
-# Test
+# Test (needs Terraform 1.6 or later)
 terraform test
 terraform test -verbose
-terraform test tests/specific-test.tftest.hcl
+terraform test -filter=tests/validation.tftest.hcl # without -filter= it runs all files
 
 # Test the rendered config in real Fluent Bit containers (needs Docker and jq)
 ./scripts/test-runtime.sh
@@ -43,11 +43,14 @@ pre-commit run --all-files
 
 ## Constitution (NON-NEGOTIABLE)
 
-See `.specify/memory/constitution.md` for full details. Three principles govern all work:
+See `.specify/memory/constitution.md` for full details. These principles govern all work:
 
 1. **Test-First Imperative**: Write tests FIRST, get user approval, confirm they FAIL (Red), only then implement (Green), then Refactor. No exceptions.
 2. **Simplicity and Anti-Abstraction**: Maximum 3 projects (root + up to 2 nested modules). Additional projects require documented justification. YAGNI applies.
 3. **Validate and Format**: `terraform fmt`, `terraform validate`, and all pre-commit hooks MUST pass before any change is considered complete.
+4. **Examples**: Keep a basic and a complete example in `examples/`, in sync with the variables.
+5. **Self-Documenting Variables**: Typed objects with named attributes, a description, and `validation` blocks.
+6. **Runtime Configuration Validation**: Both formats MUST work in Fluent Bit. `./scripts/test-runtime.sh` checks that, locally and in CI.
 
 ## Development Workflow
 
@@ -56,8 +59,9 @@ See `.specify/memory/constitution.md` for full details. Three principles govern 
 3. Run `terraform test` — confirm tests fail (Red phase)
 4. Implement minimum code to pass tests (Green phase)
 5. Refactor while tests stay green
-6. Run `pre-commit run --all-files`
-7. Commit using Conventional Commits (`feat:`, `fix:`, `chore:`, append `!` for breaking changes)
+6. Run `./scripts/test-runtime.sh` and `./scripts/validate-examples.sh`
+7. Run `pre-commit run --all-files`
+8. Commit using Conventional Commits (`feat:`, `fix:`, `chore:`, append `!` for breaking changes)
 
 ## Terraform Conventions
 
@@ -67,7 +71,7 @@ See `.specify/memory/constitution.md` for full details. Three principles govern 
 - **Resource naming**: Use `this` for the module's primary resource; descriptive names for supporting resources (never repeat the resource type in the identifier)
 - **File splitting**: Separate files by resource type using kebab-case (`security-group.tf`, `iam-role-policies.tf`)
 - **HCL objects**: Single-line objects use commas; multi-line objects omit commas
-- **Label module**: Always use `cloudposse/label/null` v0.25.0 for naming and tagging
+- **Label module**: `cloudposse/label/null` is for modules that create resources, so not for this one
 - **Module sourcing priority**: Luscii GitHub modules > Official HashiCorp providers > Third-party (last resort)
 
 ## Testing Patterns
