@@ -53,7 +53,8 @@ jobs:
           files: |
             ${{inputs.terraform_directory}}/test-results.xml
           check_name: Terraform Test Results
-          comment_mode: always
+          # A release has no pull request of its own to comment on.
+          comment_mode: ${{ github.event_name == 'pull_request' && 'always' || 'off' }}
           deduplicate_classes_by_file_name: false
 
       - name: Upload Test Results
@@ -107,3 +108,28 @@ jobs:
         run: ./scripts/test-runtime.sh
       - name: Validate the examples
         run: ./scripts/validate-examples.sh
+
+  # Assistants repeat what the skill says, so its examples, settings and
+  # warnings are checked against the module and both Fluent Bit versions.
+  skill:
+    name: Skill
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read # for actions/checkout to fetch code
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false # the script reads raw terraform output
+      - name: Check the skill
+        run: ./scripts/validate-skill.py
+      - name: Test that check itself
+        run: python3 -m unittest discover tests/skill

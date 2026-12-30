@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Terraform module for rendering Fluent Bit configurations, following Luscii conventions. It creates no resources and does not use the CloudPosse label module. Modules are distributed via GitHub (`github.com/Luscii/terraform-{provider}-{name}`), NOT the Terraform Registry.
+Terraform module for rendering Fluent Bit configurations, following Luscii conventions. It creates no resources and does not use the CloudPosse label module. Every full release is published to our private registry as `registry.connectstudios.com/luscii/config-renderer/fluentbit`, NOT to the public Terraform Registry. `skill/` is part of it: assistants read it over MCP.
 
 ## Commands
 
@@ -27,6 +27,9 @@ terraform test -filter=tests/validation.tftest.hcl # without -filter= it runs al
 
 # Check the examples
 ./scripts/validate-examples.sh
+
+# Check the skill against the module and Fluent Bit (needs Docker and Python 3.11)
+./scripts/validate-skill.py
 
 # Lint
 tflint --init && tflint
