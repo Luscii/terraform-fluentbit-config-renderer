@@ -19,15 +19,17 @@ generates config files only — S3 storage is out of scope.
 
 ## Technical Context
 
-**Language/Version**: HCL (Terraform >= 1.3)
+**Language/Version**: HCL (Terraform >= 1.3.2; the tests need 1.6)
 **Primary Dependencies**: None (pure HCL, no external modules)
 **Storage**: N/A (pure rendering module, no state)
-**Testing**: Terraform native tests (`.tftest.hcl`) with mock providers
+**Testing**: Terraform native tests (`.tftest.hcl`), and runtime tests in
+real Fluent Bit containers (Docker and `jq`)
 **Target Platform**: Any (Terraform module consumed by other modules)
 **Project Type**: Single Terraform module
 **Performance Goals**: N/A (plan-time rendering only)
-**Constraints**: Pure Terraform — no external providers, scripts, or
-binaries. All rendering via HCL functions and `templatefile()`.
+**Constraints**: The module itself is pure Terraform: no external
+providers, scripts, or binaries. Only the tests use those. All
+rendering via HCL functions and `templatefile()`.
 **Scale/Scope**: Handles configurations with 20+ sections of mixed
 types without plan-time issues.
 
@@ -77,12 +79,12 @@ types without plan-time issues.
 ### Principle VI: Runtime Configuration Validation
 
 - **PASS**: Rendered classic and YAML outputs will be validated
-  against the Fluent Bit binary via Docker (`--dry-run`) to
-  confirm syntactic correctness beyond Terraform static checks.
+  against the Fluent Bit binary via Docker to confirm that they work,
+  beyond Terraform static checks.
 - **Gate**: Both `classic_config` and `yaml_config` outputs MUST
-  pass Fluent Bit's built-in validation before the build is
-  considered passing. Validation runs via
-  `docker run fluent/fluent-bit:latest --dry-run`.
+  work in Fluent Bit before the build is considered passing.
+  `scripts/test-runtime.sh` starts pinned versions and compares the
+  records, because `--dry-run` doesn't find every mistake.
 
 ### Post-Design Re-check
 
@@ -117,7 +119,7 @@ terraform-fluentbit-config-renderer/
 ├── variables.tf         # service, inputs, filters, outputs_,
 │                        #   parsers, multiline_parsers
 ├── outputs.tf           # classic_config, yaml_config
-├── versions.tf          # Terraform >= 1.3
+├── versions.tf          # Terraform >= 1.3.2
 ├── locals.tf            # Canonical section normalization + rendering
 ├── templates/
 │   └── classic.tftpl    # templatefile() template for classic format

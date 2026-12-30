@@ -261,6 +261,7 @@
 
 ## Notes
 
+- To run the tests of one file, use `terraform test -filter=<file>`. Without `-filter=`, as in the tasks above, Terraform ignores the name and runs all files
 - [P] tasks = different files or independent test blocks, no dependencies
 - [Story] label maps task to specific user story for traceability
 - Constitution Principle I requires TDD: tests MUST fail before implementation
@@ -268,10 +269,10 @@
 - Constitution Principle III requires pre-commit validation after each phase
 - Constitution Principle IV requires working examples in examples/basic/ and examples/complete/
 - Constitution Principle V requires typed objects with named attributes for all variables
-- Constitution Principle VI requires runtime validation of rendered configs against the Fluent Bit binary via Docker (`--dry-run`)
+- Constitution Principle VI requires runtime validation of rendered configs against the Fluent Bit binary via Docker
 - US3 tests may already pass if generic rendering handles multiple sections — this is expected and acceptable
 - The `outputs_` variable uses trailing underscore to avoid Terraform reserved word collision
 - Phase 6 (Variable Redesign) is a refactor phase: rendering output MUST be identical before and after the change. The canonical `local.sections` format (list of {type, properties}) is unchanged; only the variable-to-canonical normalization changes
 - MULTILINE_PARSER `rules` are typed as `list(object({state, regex, next_state}))` to handle duplicate `rule` keys in a type-safe way
 - Phase 8 tasks (T053-T059) require Docker to be available; if Docker is unavailable locally, runtime validation MUST be deferred to CI/CD
-- The Fluent Bit validation command is: `docker run --rm -v <config>:/fluent-bit/etc/fluent-bit.conf:ro fluent/fluent-bit:latest /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf --dry-run`
+- Runtime validation runs with `./scripts/test-runtime.sh`, in pinned Fluent Bit versions. It replaced the `--dry-run` command of T053, which doesn't find every mistake
