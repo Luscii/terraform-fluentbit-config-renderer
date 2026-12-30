@@ -1,0 +1,4 @@
+{"log":"Error one\n","stream":"stdout","time":"2026-01-02T03:04:01.123456789Z"}
+{"log":"  at a\n","stream":"stdout","time":"2026-01-02T03:04:01.123456789Z"}
+{"log":"  at b\n","stream":"stdout","time":"2026-01-02T03:04:01.123456789Z"}
+{"log":"Info two\n","stream":"stdout","time":"2026-01-02T03:04:02.123456789Z"}

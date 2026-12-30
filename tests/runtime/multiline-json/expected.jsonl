@@ -1,0 +1,2 @@
+{"log":"Error one\n  at a\n  at b\n","stream":"stdout"}
+{"log":"Info two\n","stream":"stdout"}

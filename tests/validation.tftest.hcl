@@ -325,6 +325,132 @@ run "multiline_start_state_in_a_list" {
   expect_failures = [var.multiline_parsers]
 }
 
+run "multiline_start_state_in_a_later_list" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont,start_state", regex = "/^ /", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_empty_state" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont,", regex = "/^ /", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+# Matches every line, so all records become one.
+run "multiline_regex_empty" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "//", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+# The next three never match, so no lines are joined.
+run "multiline_regex_without_closing_slash" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "/^ ", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_regex_without_opening_slash" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "^ /", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_regex_with_unknown_option" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "/^ /g", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+# Never matches in classic format.
+run "multiline_regex_with_space_around_it" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "/^ / ", next_state = "cont" },
+      ]
+    }]
+  }
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_regex_with_options" {
+  command = plan
+  variables {
+    multiline_parsers = [{
+      name = "m"
+      type = "regex"
+      rules = [
+        { state = "start_state", regex = "/^[A-Z]/", next_state = "cont" },
+        { state = "cont", regex = "/^ /imx", next_state = "cont" },
+      ]
+    }]
+  }
+  assert {
+    condition     = strcontains(output.yaml_config, "/^ /imx")
+    error_message = "The options after the closing slash must be kept"
+  }
+}
+
 run "multiline_next_state_is_a_list" {
   command = plan
 
