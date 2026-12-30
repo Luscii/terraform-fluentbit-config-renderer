@@ -5,8 +5,9 @@
 | [basic](./basic/) | One input and one output | No |
 | [complete](./complete/) | Every section type, a repeated key and a multiline parser | No |
 | [ecs-firelens](./ecs-firelens/) | An ECS task that loads its filters and parsers from S3 | Yes |
+| [routing](./routing/) | Errors to one output and the rest to another, with processors (YAML only) | No |
 
-`basic` and `complete` only render text, so applying them creates nothing:
+`basic`, `complete` and `routing` only render text, so applying them creates nothing:
 
 ```bash
 cd examples/basic

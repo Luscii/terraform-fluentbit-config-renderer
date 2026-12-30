@@ -7,7 +7,8 @@
 # also accepts broken parsers and unknown properties in a dry run.
 #
 # An example with a tests/ directory creates cloud resources. It is not applied;
-# its own (mocked) tests run instead.
+# its own (mocked) tests run instead. An example without a classic_config output
+# is checked in YAML only.
 #
 # Usage: ./scripts/validate-examples.sh
 # Requires: terraform, docker.
@@ -38,16 +39,17 @@ check_example() { # name
   fi
 
   terraform -chdir="$example" apply -auto-approve -input=false -no-color -state="$state"
+  terraform -chdir="$example" output -state="$state" -raw yaml_config >"$out/fluent-bit.yaml"
+  dry_run "$out" -c /config/fluent-bit.yaml
+  grep -q '^output "classic_config"' "$example/outputs.tf" || return 0
+
   terraform -chdir="$example" output -state="$state" -raw classic_config >"$out/fluent-bit.conf"
   terraform -chdir="$example" output -state="$state" -raw classic_parsers_config >"$out/parsers.conf"
-  terraform -chdir="$example" output -state="$state" -raw yaml_config >"$out/fluent-bit.yaml"
-
   if [ -s "$out/parsers.conf" ]; then
     dry_run "$out" -R /config/parsers.conf -c /config/fluent-bit.conf
   else
     dry_run "$out" -c /config/fluent-bit.conf
   fi
-  dry_run "$out" -c /config/fluent-bit.yaml
 }
 
 docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull -q "$IMAGE" >/dev/null
