@@ -1,0 +1,49 @@
+# Tasks: Processors and Conditional Routing
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md),
+[contracts/terraform-interface.md](./contracts/terraform-interface.md)
+
+`[P]` tasks can run at the same time. `[US1]` to `[US3]` point to the user
+stories in the spec.
+
+## Phase 1: Tests (before any implementation)
+
+- [x] T001 Let `scripts/test-runtime.sh` run YAML-only cases and compare several outputs
+- [x] T002 [P] [US1] Write `tests/processors.tftest.hcl`
+- [x] T003 [P] [US2] Write `tests/routes.tftest.hcl`
+- [x] T004 [P] [US1] Write runtime cases `processors` and `processor-lua`
+- [x] T005 [P] [US2] Write runtime cases `routes`, `routes-one-output` and `routes-and-tags`
+- [x] T006 [P] [US3] Write runtime case `conditional-processor`
+- [x] T007 Check the expected records of T004 to T006 in Fluent Bit 4.2.2 and 5.2.2 with handmade YAML
+- [x] T008 Confirm that every new test fails, each in a file of its own, because Terraform skips the rest of a file after a missing expected failure
+- [x] T009 Approval of the tests by the user (Principle I), given on 2026-12-30
+
+**Checkpoint**: nothing in `variables.tf`, `locals.tf` or `outputs.tf` changes before T009.
+
+## Phase 2: Processors (US1, US3)
+
+- [x] T010 [US1] Add `processors` to `inputs` and `outputs_` in `variables.tf`, with the checks for FR-002
+- [x] T011 [US3] Add `condition` to processors, with the checks for FR-004 and FR-005
+- [x] T012 [US1] Render processors in `locals.tf` and make the classic outputs `null` in `outputs.tf`
+- [x] T013 `tests/processors.tftest.hcl` and the three processor cases pass
+
+**Checkpoint**: processors work without routes.
+
+## Phase 3: Routes (US2)
+
+- [x] T014 [US2] Add `routes` to `inputs`, with the checks for FR-005, FR-006 and FR-007
+- [x] T015 [US2] Render routes in `locals.tf`
+- [x] T016 [US2] Add the preconditions for FR-006, FR-008 and FR-009 to `yaml_config`
+- [x] T017 `tests/routes.tftest.hcl` and the three route cases pass
+
+## Phase 4: Proof
+
+- [x] T018 Switch off each new check in turn: exactly the tests for that check must fail
+- [x] T019 [P] All tests pass on Terraform 1.6 (the first version with `terraform test`), and the module renders on 1.3.2
+- [x] T020 [P] All tests of spec 001 pass without changes (SC-004)
+
+## Phase 5: Example and Documentation
+
+- [x] T021 Add `examples/routing` and include it in `scripts/validate-examples.sh`
+- [x] T022 Update the variable and output descriptions (FR-010, FR-011) and the README
+- [x] T023 `pre-commit run --all-files` passes
