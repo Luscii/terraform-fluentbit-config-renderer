@@ -338,6 +338,8 @@ variable "multiline_parsers" {
     defines a multiline log parser with state machine rules. The
     type attribute must be one of: regex, endswith, equal (or eq).
     Type regex needs rules; the other types need match_string.
+    The name must be unique, ignoring capitals, and not that of a
+    built-in parser: docker, cri, go, java, python, ruby or json.
     Rules define state transitions: state is the current state
     name (first rule must use "start_state"), regex is the match
     pattern between slashes ("/^\\s+at /"), and next_state is the
@@ -352,6 +354,15 @@ variable "multiline_parsers" {
       contains(["regex", "endswith", "equal", "eq"], p.type)
     ])
     error_message = "Multiline parser type must be one of: regex, endswith, equal, eq."
+  }
+
+  # The built-in parsers come first. Fluent Bit 4.2 doesn't have json yet.
+  validation {
+    condition = length(distinct(concat(
+      ["docker", "cri", "go", "java", "python", "ruby", "json"],
+      [for p in var.multiline_parsers : lower(trimspace(p.name))]
+    ))) == 7 + length(var.multiline_parsers)
+    error_message = "Each multiline parser needs a name of its own, not only different in capitals, and not docker, cri, go, java, python, ruby or json. Those are built in. Fluent Bit uses the first parser with the name and ignores yours without an error."
   }
 
   validation {
