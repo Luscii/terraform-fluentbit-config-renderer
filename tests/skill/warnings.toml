@@ -1,0 +1,958 @@
+# What the skill warns about, checked in both Fluent Bit versions by
+# scripts/validate-skill.py.
+#
+#   id        name of the case
+#   file      the file of the skill that has to warn about it
+#   mentions  words that this file has to contain
+#   config    inputs of the module. Left out: a tail input that reads `input`
+#             from the start, an output that prints the records, and flush = 1
+#   json      true: that tail input parses its lines as JSON
+#   input     the log lines; repeat: how many times
+#   records   what comes out, in any order, without `date` unless a record here
+#             has one. At least one: nothing also comes out if nothing is read
+#   log       pattern for the warnings and errors; "" means there are none
+#   starts    false: Fluent Bit stops
+#   old, new  what is different in the version ECS runs, or in the newest one
+
+# --- SKILL.md: mistakes with any plugin ---------------------------------------
+
+[[case]]
+id = "match-without-tag"
+file = "SKILL.md"
+mentions = ["match"]
+config = '''
+inputs = [{
+  name             = "tail"
+  tag              = "app.log"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+}]
+outputs_ = [
+  for match in ["apps.*", "app.*"] : {
+    name             = "stdout"
+    match            = match
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = match }] }]
+  }
+]
+'''
+input = "a\n"
+records = [{ log = "a", to = "app.*" }]
+log = ""
+
+[[case]]
+id = "newer-setting"
+file = "SKILL.md"
+mentions = ["fluent-bit -J", "4.2.2"]
+config = '''
+outputs_ = [{ name = "stdout", extra_properties = [
+  { key = "format", value = "json_lines" },
+  { key = "throttle", value = "true" },
+] }]
+'''
+input = "a\n"
+new = { records = [{ log = "a" }] }
+old = { starts = false, log = "unknown configuration property 'throttle'" }
+
+[[case]]
+id = "setting-typo"
+file = "SKILL.md"
+mentions = ["extra_properties"]
+config = 'filters = [{ name = "grep", extra_properties = [{ key = "regexp", value = "log ERROR" }] }]'
+input = "a\n"
+starts = false
+log = "unknown configuration property 'regexp'"
+
+[[case]]
+id = "wrong-value"
+file = "SKILL.md"
+mentions = ["default"]
+config = '''
+outputs_ = [{ name = "http", extra_properties = [{ key = "format", value = "jsonlines" }] }]
+'''
+input = "a\n"
+log = "unrecognized 'format' option"
+
+[[case]]
+id = "service-typo"
+file = "SKILL.md"
+mentions = ["service"]
+config = 'service = { flush = "1", grace = 1, extra_properties = [{ key = "storage.metric", value = "on" }] }'
+input = "a\n"
+records = [{ log = "a" }]
+old = { log = "" }
+new = { log = "unknown service property 'storage.metric'" }
+
+[[case]]
+id = "presets-lose-their-rules"
+file = "SKILL.md"
+mentions = ["luscii-presets", "extra_properties"]
+config = 'filters = [{ name = "grep", match = "*", exclude = "log health" }]'
+input = "GET /health\n"
+records = [{ log = "GET /health" }]
+log = ""
+
+[[case]]
+id = "filters-run-in-order"
+file = "SKILL.md"
+mentions = ["order"]
+config = '''
+inputs = [
+  for tag in ["grep-first", "parser-first"] : {
+    name             = "tail"
+    tag              = tag
+    extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  }
+]
+filters = [
+  { name = "grep", match = "grep-first", extra_properties = [{ key = "regex", value = "level error" }] },
+  { name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "json" }] },
+  { name = "grep", match = "parser-first", extra_properties = [{ key = "regex", value = "level error" }] },
+  { name = "modify", match = "grep-first", extra_properties = [{ key = "Add", value = "order grep-first" }] },
+  { name = "modify", match = "parser-first", extra_properties = [{ key = "Add", value = "order parser-first" }] },
+]
+parsers = [{ name = "json", format = "json" }]
+'''
+input = "{\"level\":\"error\"}\n"
+records = [{ level = "error", order = "parser-first" }]
+log = ""
+
+# --- inputs.md ----------------------------------------------------------------
+
+[[case]]
+id = "tail-starts-at-the-end"
+file = "inputs.md"
+mentions = ["read_from_head"]
+config = '''
+inputs = [
+  { name = "tail", tag = "default", extra_properties = [{ key = "path", value = "/case/input.log" }] },
+  { name = "tail", tag = "from-head", extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }] },
+]
+filters = [
+  { name = "modify", match = "default", extra_properties = [{ key = "Add", value = "tail default" }] },
+  { name = "modify", match = "from-head", extra_properties = [{ key = "Add", value = "tail from-head" }] },
+]
+'''
+input = "already there\n"
+records = [{ log = "already there", tail = "from-head" }]
+log = ""
+
+[[case]]
+id = "tail-line-too-long"
+file = "inputs.md"
+mentions = ["buffer_max_size", "skip_long_lines"]
+config = '''
+inputs = [{ name = "tail", extra_properties = [
+  { key = "path", value = "/case/input.log" },
+  { key = "read_from_head", value = "true" },
+  { key = "buffer_chunk_size", value = "1k" },
+  { key = "buffer_max_size", value = "1k" },
+] }]
+'''
+input = '''
+first
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+last
+'''
+records = [{ log = "first" }]
+log = "requires a larger buffer size, lines are too long. Skipping file"
+
+[[case]]
+id = "tail-line-not-json"
+file = "inputs.md"
+mentions = ["parser"]
+json = true
+config = ''
+input = '''
+{"level":"info"}
+not json
+'''
+records = [{ level = "info" }, { log = "not json" }]
+log = ""
+
+# --- parsers.md ---------------------------------------------------------------
+
+[[case]]
+id = "parser-only-named"
+file = "parsers.md"
+mentions = ["is not registered"]
+config = '''
+inputs = [{ name = "tail", extra_properties = [
+  { key = "path", value = "/case/input.log" },
+  { key = "read_from_head", value = "true" },
+  { key = "parser", value = "json" },
+] }]
+'''
+input = "{\"level\":\"info\"}\n"
+records = [{ log = "{\"level\":\"info\"}" }]
+log = "parser 'json' is not registered"
+
+[[case]]
+id = "time-format-does-not-fit"
+file = "parsers.md"
+mentions = ["time_format"]
+json = true
+config = 'parsers = [{ name = "json", format = "json", time_key = "time", time_format = "%d/%m/%Y" }]'
+input = "{\"time\":\"2026-01-02T03:04:05Z\",\"msg\":\"a\"}\n"
+log = "invalid time format"
+
+[[case]]
+id = "time-key-is-removed"
+file = "parsers.md"
+mentions = ["time_keep"]
+json = true
+config = 'parsers = [{ name = "json", format = "json", time_key = "time", time_format = "%Y-%m-%dT%H:%M:%S%z" }]'
+input = "{\"time\":\"2026-01-02T03:04:05Z\",\"msg\":\"a\"}\n"
+records = [{ msg = "a", date = 1767323045.0 }]
+log = ""
+
+[[case]]
+id = "time-without-zone-is-utc"
+file = "parsers.md"
+mentions = ["time_offset", "UTC"]
+json = true
+config = 'parsers = [{ name = "json", format = "json", time_key = "time", time_format = "%Y-%m-%d %H:%M:%S" }]'
+input = "{\"time\":\"2026-01-02 03:04:05\",\"msg\":\"a\"}\n"
+records = [{ msg = "a", date = 1767323045.0 }]
+log = ""
+
+[[case]]
+id = "regex-that-cannot-be-read"
+file = "parsers.md"
+mentions = ["a pattern that Fluent Bit can't read"]
+config = 'parsers = [{ name = "broken", format = "regex", regex = "^(?<level>" }]'
+input = "a\n"
+starts = false
+log = "contains errors"
+
+[[case]]
+id = "regex-values-are-text"
+file = "parsers.md"
+mentions = ["types"]
+config = '''
+filters = [{ name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "status" }] }]
+parsers = [{ name = "status", format = "regex", regex = "^(?<status>[0-9]+)$" }]
+'''
+input = "500\n"
+records = [{ status = "500" }]
+log = ""
+
+# --- filters.md ---------------------------------------------------------------
+
+[[case]]
+id = "parser-loses-other-fields"
+file = "filters.md"
+mentions = ["reserve_data"]
+json = true
+config = 'filters = [{ name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "json" }] }]'
+input = "{\"log\":\"{\\\"level\\\":\\\"info\\\"}\",\"container\":\"app\"}\n"
+records = [{ level = "info" }]
+log = ""
+
+[[case]]
+id = "parser-does-not-exist"
+file = "filters.md"
+mentions = ["parser"]
+config = 'filters = [{ name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "nope" }] }]'
+input = "a\n"
+starts = false
+log = "requested parser 'nope' not found"
+
+[[case]]
+id = "grep-regex-drops-records-without-the-field"
+file = "filters.md"
+mentions = ["regex", "exclude"]
+json = true
+config = 'filters = [{ name = "grep", extra_properties = [{ key = "regex", value = "level ." }] }]'
+input = "{\"level\":\"info\"}\n{\"msg\":\"no level\"}\n"
+records = [{ level = "info" }]
+log = ""
+
+[[case]]
+id = "grep-exclude-keeps-records-without-the-field"
+file = "filters.md"
+mentions = ["exclude"]
+json = true
+config = 'filters = [{ name = "grep", extra_properties = [{ key = "exclude", value = "level debug" }] }]'
+input = "{\"level\":\"debug\"}\n{\"msg\":\"no level\"}\n"
+records = [{ msg = "no level" }]
+log = ""
+
+[[case]]
+id = "grep-does-not-match-numbers"
+file = "filters.md"
+mentions = ["type_converter", "number"]
+json = true
+config = 'filters = [{ name = "grep", extra_properties = [{ key = "exclude", value = "status ^200$" }] }]'
+input = "{\"status\":200}\n{\"status\":\"200\"}\n"
+records = [{ status = 200 }]
+log = ""
+
+[[case]]
+id = "grep-matches-a-number-as-text"
+file = "filters.md"
+mentions = ["type_converter"]
+json = true
+config = '''
+filters = [
+  { name = "type_converter", extra_properties = [{ key = "int_key", value = "status status_text string" }] },
+  { name = "grep", extra_properties = [{ key = "exclude", value = "status_text ^200$" }] },
+]
+'''
+input = "{\"status\":200}\n{\"status\":500}\n"
+records = [{ status = 500, status_text = "500" }]
+log = ""
+
+[[case]]
+id = "modify-rename-does-not-overwrite"
+file = "filters.md"
+mentions = ["rename", "hard_rename"]
+json = true
+config = 'filters = [{ name = "modify", extra_properties = [{ key = "rename", value = "msg message" }] }]'
+input = "{\"msg\":\"new\",\"message\":\"old\"}\n"
+records = [{ msg = "new", message = "old" }]
+log = ""
+
+[[case]]
+id = "modify-add-does-not-overwrite"
+file = "filters.md"
+mentions = ["add", "set"]
+json = true
+config = 'filters = [{ name = "modify", extra_properties = [{ key = "add", value = "env prd" }, { key = "set", value = "team platform" }] }]'
+input = "{\"env\":\"old\",\"team\":\"old\"}\n"
+records = [{ env = "old", team = "platform" }]
+log = ""
+
+[[case]]
+id = "throttle-drops"
+file = "filters.md"
+mentions = ["throttle", "window"]
+config = 'filters = [{ name = "throttle", extra_properties = [{ key = "rate", value = "1" }, { key = "window", value = "2" }, { key = "interval", value = "60s" }] }]'
+input = "a\n"
+repeat = 40
+# rate x window; the rest disappears
+records = [{ log = "a" }, { log = "a" }]
+log = ""
+
+[[case]]
+id = "rewrite-tag-needs-an-output"
+file = "filters.md"
+mentions = ["rewrite_tag"]
+config = '''
+filters  = [{ name = "rewrite_tag", match = "tail.*", extra_properties = [{ key = "rule", value = "$log ERROR errors false" }] }]
+outputs_ = [{ name = "stdout", match = "tail.*", extra_properties = [{ key = "format", value = "json_lines" }] }]
+'''
+input = "ERROR a\nINFO b\n"
+records = [{ log = "INFO b" }]
+log = ""
+
+[[case]]
+id = "lua-error-lets-the-block-through"
+file = "filters.md"
+mentions = ["lets the whole block through unchanged in 4.2.2", "pcall"]
+json = true
+config = '''
+filters = [{ name = "lua", extra_properties = [
+  { key = "call", value = "clean" },
+  { key = "code", value = "function clean(tag, time, r) if r['bad'] then error('bug') end r['name'] = nil return 2, time, r end" },
+] }]
+'''
+input = """
+{"n": 1, "name": "Jan"}
+{"n": 2, "name": "Piet", "bad": true}
+"""
+log = "error code 2"
+old = { records = [{ n = 1, name = "Jan" }, { n = 2, name = "Piet", bad = true }] }
+new = { records = [{ n = 1 }] }
+
+[[case]]
+id = "lua-error-with-pcall"
+file = "filters.md"
+mentions = ["local ok, new = pcall(clean, r)"]
+json = true
+config = '''
+filters = [{ name = "lua", extra_properties = [
+  { key = "call", value = "safe" },
+  { key = "code", value = "local function clean(r) if r['bad'] then error('bug') end r['name'] = nil return r end function safe(tag, time, r) local ok, new = pcall(clean, r) if ok then return 2, time, new end return 2, time, { error = 'clean failed' } end" },
+] }]
+'''
+input = """
+{"n": 1, "name": "Jan"}
+{"n": 2, "name": "Piet", "bad": true}
+"""
+records = [{ n = 1 }, { error = "clean failed" }]
+log = ""
+
+# --- processors-and-routes.md -------------------------------------------------
+
+[[case]]
+id = "routes-do-not-see-filters"
+file = "processors-and-routes.md"
+mentions = ["routes", "processors"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [
+    { name = "errors", outputs = ["errors"], condition = { rules = [{ field = "$level", op = "eq", value = "error" }] } },
+    { name = "rest", default = true, outputs = ["rest"] },
+  ]
+}]
+filters = [{ name = "parser", extra_properties = [{ key = "key_name", value = "log" }, { key = "parser", value = "json" }] }]
+outputs_ = [
+  for alias in ["errors", "rest"] : {
+    name             = "stdout"
+    alias            = alias
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = alias }] }]
+  }
+]
+parsers = [{ name = "json", format = "json" }]
+'''
+input = "{\"level\":\"error\"}\n"
+records = [{ level = "error", to = "rest" }]
+log = ""
+
+[[case]]
+id = "built-in-multiline-parsers-cut-off-the-log-line"
+file = "parsers.md"
+mentions = ["java", "python", "cut off the log line"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [
+    { key = "path", value = "/case/input.log" },
+    { key = "read_from_head", value = "true" },
+    { key = "multiline.parser", value = "java,python" },
+  ]
+}]
+'''
+input = """
+2026-01-02 ERROR a
+java.lang.IllegalStateException: b
+\tat c
+Caused by: com.acme.Late: d
+2026-01-02 ERROR e
+Traceback (most recent call last):
+  File f
+ValueError: g
+Exception in thread "main" java.lang.IllegalStateException: h
+\tat i
+ready
+"""
+records = [
+  { log = "2026-01-02 ERROR a\n" },
+  { log = "java.lang.IllegalStateException: b\n\tat c\nCaused by: com.acme.Late: d\n" },
+  { log = "2026-01-02 ERROR e\n" },
+  { log = "Traceback (most recent call last):\n  File f\nValueError: g\n" },
+  { log = "Exception in thread \"main\" java.lang.IllegalStateException: h\n\tat i\n" },
+  { log = "ready\n" },
+]
+
+[[case]]
+id = "own-multiline-rules"
+file = "parsers.md"
+mentions = ["Don't guess"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [
+    { key = "path", value = "/case/input.log" },
+    { key = "read_from_head", value = "true" },
+    { key = "multiline.parser", value = "own" },
+  ]
+}]
+multiline_parsers = [{
+  name          = "own"
+  type          = "regex"
+  flush_timeout = "1000"
+  rules = [
+    { state = "start_state", regex = "/^Traceback /", next_state = "traceback" },
+    { state = "start_state", regex = "/^\\S/", next_state = "cont" },
+    { state = "cont", regex = "/^Traceback /", next_state = "traceback" },
+    { state = "cont", regex = "/^(\\s|$|Caused by: |Suppressed: |During handling of the above |The above exception was |[\\w.$]+(Exception|Error)\\b)/", next_state = "cont" },
+    { state = "traceback", regex = "/^\\s/", next_state = "traceback" },
+    { state = "traceback", regex = "/^[\\w.]+(:|$)/", next_state = "cont" },
+  ]
+}]
+'''
+input = """
+Traceback (most recent call last):
+  File f
+StopIteration
+2026-01-02 ERROR a
+java.lang.IllegalStateException: b
+\tat c
+Caused by: com.acme.Late: d
+2026-01-02 ERROR e
+Traceback (most recent call last):
+  File f
+ValueError: g
+Exception in thread "main" java.lang.IllegalStateException: h
+\tat i
+2026-01-02 ERROR j
+Traceback (most recent call last):
+  File f
+Exception: k
+2026-01-02 ERROR l
+Traceback (most recent call last):
+  File f
+KeyboardInterrupt
+INFO:root:m
+Traceback (most recent call last):
+  File f
+app.models.User.DoesNotExist: n
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File f
+SystemExit: 1
+ready
+"""
+records = [
+  { log = "Traceback (most recent call last):\n  File f\nStopIteration\n" },
+  { log = "2026-01-02 ERROR a\njava.lang.IllegalStateException: b\n\tat c\nCaused by: com.acme.Late: d\n" },
+  { log = "2026-01-02 ERROR e\nTraceback (most recent call last):\n  File f\nValueError: g\n" },
+  { log = "Exception in thread \"main\" java.lang.IllegalStateException: h\n\tat i\n" },
+  { log = "2026-01-02 ERROR j\nTraceback (most recent call last):\n  File f\nException: k\n" },
+  { log = "2026-01-02 ERROR l\nTraceback (most recent call last):\n  File f\nKeyboardInterrupt\n" },
+  { log = "INFO:root:m\nTraceback (most recent call last):\n  File f\napp.models.User.DoesNotExist: n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File f\nSystemExit: 1\n" },
+  { log = "ready\n" },
+]
+
+[[case]]
+id = "multiline-rule-with-a-date"
+file = "parsers.md"
+mentions = ["With a date in `start_state`"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [
+    { key = "path", value = "/case/input.log" },
+    { key = "read_from_head", value = "true" },
+    { key = "multiline.parser", value = "dates" },
+  ]
+}]
+multiline_parsers = [{
+  name          = "dates"
+  type          = "regex"
+  flush_timeout = "1000"
+  rules = [
+    { state = "start_state", regex = "/^\\d{4}-/", next_state = "cont" },
+    { state = "cont", regex = "/^(?!\\d{4}-)/", next_state = "cont" },
+  ]
+}]
+'''
+input = """
+Exception in thread "main" java.lang.IllegalStateException: h
+\tat i
+ready
+"""
+records = [
+  { log = "Exception in thread \"main\" java.lang.IllegalStateException: h\n" },
+  { log = "\tat i\n" },
+  { log = "ready\n" },
+]
+
+[[case]]
+id = "condition-without-the-field"
+file = "processors-and-routes.md"
+mentions = ["lt", "neq", "not_regex", "regex"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [
+    { key = "path", value = "/case/input.log" },
+    { key = "read_from_head", value = "true" },
+    { key = "parser", value = "json" },
+  ]
+  routes = [
+    { name = "lt", outputs = ["lt"], condition = { rules = [{ field = "$ms", op = "lt", value = "5" }] } },
+    { name = "lt-exists", outputs = ["lt-exists"], condition = { rules = [{ field = "$ms", op = "lt", value = "5" }, { field = "$ms", op = "regex", value = "." }] } },
+    { name = "neq", outputs = ["neq"], condition = { rules = [{ field = "$ms", op = "neq", value = "3" }] } },
+    { name = "not-regex", outputs = ["not-regex"], condition = { rules = [{ field = "$ms", op = "not_regex", value = "[3-9]" }] } },
+    { name = "rest", outputs = ["rest"], default = true },
+  ]
+}]
+parsers = [{ name = "json", format = "json" }]
+outputs_ = [
+  for alias in ["lt", "lt-exists", "neq", "not-regex", "rest"] : {
+    name       = "stdout"
+    alias      = alias
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = alias }] }]
+  }
+]
+'''
+input = '''
+{"ms":3}
+{"ms":"4"}
+{"ms":9}
+not json
+'''
+records = [
+  { ms = 3, to = "lt" }, { ms = 3, to = "lt-exists" },
+  { ms = "4", to = "lt" }, { ms = "4", to = "lt-exists" }, { ms = "4", to = "neq" },
+  { ms = 9, to = "neq" },
+  { log = "not json", to = "lt" }, { log = "not json", to = "neq" }, { log = "not json", to = "not-regex" },
+]
+
+[[case]]
+id = "route-with-a-broken-regex"
+file = "processors-and-routes.md"
+mentions = ["not_regex"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [
+    { name = "errors", outputs = ["errors"], condition = { rules = [{ field = "$log", op = "regex", value = "(ERROR" }] } },
+    { name = "rest", default = true, outputs = ["rest"] },
+  ]
+}]
+outputs_ = [
+  for alias in ["errors", "rest"] : {
+    name             = "stdout"
+    alias            = alias
+    extra_properties = [{ key = "format", value = "json_lines" }]
+    processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = alias }] }]
+  }
+]
+'''
+input = "ERROR a\n"
+records = [{ log = "ERROR a", to = "rest" }]
+
+# The module refuses an output in two routes of one input (tests/routes.tftest.hcl),
+# because Fluent Bit loses records there. This is the alternative.
+[[case]]
+id = "two-outputs-for-everything-and-errors"
+file = "processors-and-routes.md"
+mentions = ["outputs", "alias"]
+config = '''
+inputs = [{
+  name = "tail"
+  extra_properties = [
+    { key = "path", value = "/case/input.log" },
+    { key = "read_from_head", value = "true" },
+    { key = "parser", value = "json" },
+  ]
+  routes = [
+    { name = "errors", outputs = ["errors", "all-errors"], condition = { rules = [{ field = "$level", op = "eq", value = "error" }] } },
+    { name = "rest", default = true, outputs = ["all"] },
+  ]
+}]
+outputs_ = [
+  { name = "stdout", alias = "all", extra_properties = [{ key = "format", value = "json_lines" }] },
+  { name = "stdout", alias = "all-errors", extra_properties = [{ key = "format", value = "json_lines" }] },
+  { name = "null", alias = "errors" },
+]
+parsers = [{ name = "json", format = "json" }]
+'''
+input = "{\"level\":\"info\"}\n{\"level\":\"error\"}\n"
+records = [{ level = "info" }, { level = "error" }]
+log = ""
+
+# --- outputs.md ---------------------------------------------------------------
+
+[[case]]
+id = "two-outputs-both-get-everything"
+file = "outputs.md"
+mentions = ["match"]
+config = '''
+outputs_ = [
+  { name = "stdout", extra_properties = [{ key = "format", value = "json_lines" }] },
+  { name = "stdout", extra_properties = [{ key = "format", value = "json_lines" }] },
+]
+'''
+input = "a\n"
+records = [{ log = "a" }, { log = "a" }]
+log = ""
+
+[[case]]
+id = "cloudwatch-without-a-stream"
+file = "outputs.md"
+mentions = ["log_stream_prefix"]
+config = '''
+outputs_ = [{ name = "cloudwatch_logs", extra_properties = [
+  { key = "region", value = "eu-west-1" },
+  { key = "log_group_name", value = "/acme/orders" },
+] }]
+'''
+input = "a\n"
+starts = false
+log = "Either 'log_stream_name' or 'log_stream_prefix' is required"
+
+[[case]]
+id = "opensearch-update-without-id"
+file = "outputs.md"
+mentions = ["`update` and `upsert` need", "`id_key`", "`generate_id`"]
+config = 'outputs_ = [{ name = "opensearch", extra_properties = [{ key = "write_operation", value = "update" }] }]'
+input = "a\n"
+starts = false
+log = "id_key or generate_id must be set"
+
+[[case]]
+id = "opensearch-index-without-id"
+file = "outputs.md"
+mentions = ["`create` and `index` don't"]
+config = '''
+outputs_ = [
+  { name = "stdout", extra_properties = [{ key = "format", value = "json_lines" }] },
+  { name = "opensearch", extra_properties = [{ key = "write_operation", value = "index" }] },
+]
+'''
+input = "a\n"
+records = [{ log = "a" }]
+
+# --- delivery.md --------------------------------------------------------------
+
+[[case]]
+id = "retry-limit-from-a-variable"
+file = "delivery.md"
+mentions = ["$${RETRY_LIMIT}", "no_limits"]
+config = '''
+service  = { flush = "1", grace = 1, extra_properties = [{ key = "scheduler.base", value = "1" }, { key = "scheduler.cap", value = "1" }] }
+outputs_ = [{ name = "http", retry_limit = "$${RETRY_LIMIT}", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "1" }] }]
+'''
+input = "a\n"
+seconds = 8
+log = "cannot be retried"
+
+[[case]]
+id = "records-dropped-after-one-retry"
+file = "delivery.md"
+mentions = ["retry_limit"]
+config = '''
+service  = { flush = "1", grace = 1, extra_properties = [{ key = "scheduler.base", value = "1" }, { key = "scheduler.cap", value = "1" }] }
+outputs_ = [{ name = "http", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "1" }] }]
+'''
+input = "a\n"
+seconds = 8
+log = "cannot be retried|retries exhausted|max retries"
+
+[[case]]
+id = "refused-block-is-not-retried"
+file = "delivery.md"
+mentions = ["whatever `retry_limit` says", "will not be retried", "storage.keep.rejected"]
+# Fluent Bit's own server refuses a request of this size.
+config = '''
+service  = { flush = "1", grace = 1, http_server = "on", extra_properties = [{ key = "scheduler.base", value = "1" }, { key = "scheduler.cap", value = "1" }] }
+outputs_ = [{ name = "http", retry_limit = "no_limits", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "2020" }, { key = "uri", value = "/none" }] }]
+'''
+input = "a line of forty characters, more or less\n"
+repeat = 5000
+log = "HTTP status=4[\\s\\S]*chunk will not be retried"
+
+[[case]]
+id = "rejected-blocks-above-the-limit"
+file = "delivery.md"
+mentions = ["storage.rejected.limit", "4.2.2 has no limit"]
+# Fluent Bit's own server refuses a request of this size.
+config = '''
+service = { flush = "1", grace = 1, http_server = "on", storage_path = "/tmp/fluent-bit", extra_properties = [
+  { key = "storage.keep.rejected", value = "on" },
+  { key = "storage.rejected.limit", value = "10" },
+] }
+outputs_ = [{ name = "http", retry_limit = "no_retries", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "2020" }, { key = "uri", value = "/none" }] }]
+'''
+input = "a line of forty characters, more or less\n"
+repeat = 5000
+log = "HTTP status=4"
+new = { log = "size limit exceeded .* rejected chunk copy skipped" }
+
+[[case]]
+id = "filesystem-without-path"
+file = "delivery.md"
+mentions = ["storage_path", "storage_type"]
+config = 'inputs = [{ name = "dummy", storage_type = "filesystem" }]'
+starts = false
+log = "storage"
+
+[[case]]
+id = "input-pauses-at-its-limit"
+file = "delivery.md"
+mentions = ["mem_buf_limit"]
+config = '''
+inputs = [{ name = "tail", mem_buf_limit = "50k", extra_properties = [
+  { key = "path", value = "/case/input.log" },
+  { key = "read_from_head", value = "true" },
+] }]
+outputs_ = [{ name = "http", retry_limit = "no_limits", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "1" }] }]
+'''
+input = "a line of forty characters, more or less\n"
+repeat = 20000
+log = "tail.0 paused \\(mem buf overlimit"
+
+# --- ecs.md -------------------------------------------------------------------
+
+[[case]]
+id = "variable-not-set"
+file = "ecs.md"
+mentions = ["${"]
+config = '''
+filters = [{ name = "modify", extra_properties = [{ key = "set", value = "env x$${NOT_SET}" }] }]
+'''
+input = "a\n"
+records = [{ log = "a", env = "x" }]
+log = "variable \\$\\{NOT_SET\\} is used but not set"
+
+[[case]]
+id = "filters-see-the-name-of-the-route"
+file = "processors-and-routes.md"
+mentions = ["the name of its route"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [
+  { name = "modify", match = "app", extra_properties = [{ key = "add", value = "by_tag yes" }] },
+  { name = "modify", match = "all", extra_properties = [{ key = "add", value = "by_route yes" }] },
+  { name = "modify", match = "*", extra_properties = [{ key = "add", value = "by_star yes" }] },
+]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "null", match = "none" },
+]
+'''
+input = """
+a
+"""
+records = [
+  { log = "a", by_route = "yes", by_star = "yes", to = "archive" },
+]
+log = ""
+
+[[case]]
+id = "rewrite-tag-ignores-routes"
+file = "processors-and-routes.md"
+mentions = ["rewrite_tag", "follow their tag"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [{ name = "rewrite_tag", match = "all", extra_properties = [{ key = "rule", value = "$log ERROR alerts true" }] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "alerts", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "alerts" }] }] },
+]
+'''
+input = """
+ERROR a
+INFO b
+"""
+records = [
+  { log = "ERROR a", to = "archive" }, { log = "INFO b", to = "archive" },
+  { log = "ERROR a", to = "alerts" },
+  # The copy, because the default match is "*".
+  { log = "ERROR a", to = "archive" },
+]
+log = ""
+
+[[case]]
+id = "filter-sees-routed-records-twice"
+file = "processors-and-routes.md"
+mentions = ["twice"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+filters = [{ name = "rewrite_tag", match_regex = "^(all|app)$", extra_properties = [{ key = "rule", value = "$log ERROR alerts true" }] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "alerts", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "alerts" }] }] },
+]
+'''
+input = """
+ERROR a
+"""
+records = [
+  { log = "ERROR a", to = "archive" },
+  { log = "ERROR a", to = "alerts" }, { log = "ERROR a", to = "alerts" },
+]
+log = ""
+
+[[case]]
+id = "multiline-filter-with-routes"
+file = "filters.md"
+mentions = ["the name of the route as its tag"]
+config = '''
+inputs = [{
+  name = "tail"
+  tag  = "app"
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }]
+  routes = [{ name = "all", default = true, outputs = ["archive"] }]
+}]
+multiline_parsers = [{ name = "indented", type = "regex", flush_timeout = "500", rules = [
+  { state = "start_state", regex = "/^\\S/", next_state = "cont" },
+  { state = "cont", regex = "/^\\s/", next_state = "cont" },
+] }]
+filters = [{ name = "multiline", match = "all", extra_properties = [
+  { key = "multiline.key_content", value = "log" },
+  { key = "multiline.parser", value = "indented" },
+] }]
+outputs_ = [
+  { name = "stdout", alias = "archive", match = "app", extra_properties = [{ key = "format", value = "json_lines" }],
+    processors = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = "archive" }] }] },
+  { name = "stdout", match = "all", extra_properties = [{ key = "format", value = "json_lines" }] },
+]
+'''
+input = """
+a
+  b
+"""
+records = [
+  # Not from archive, the output of the route, but from the one that fits the tag "all".
+  { log = "a\n  b" },
+]
+log = ""
+
+[[case]]
+id = "joined-lines-inside-json"
+file = "parsers.md"
+mentions = ["key_content", "docker_json"]
+config = '''
+inputs = [for name in ["both", "none"] : {
+  name             = "tail"
+  tag              = name
+  extra_properties = [{ key = "path", value = "/case/input.log" }, { key = "read_from_head", value = "true" }, { key = "multiline.parser", value = name }]
+}]
+parsers = [{ name = "docker_json", format = "json" }]
+multiline_parsers = [for name in ["both", "none"] : {
+  name = name, type = "regex", flush_timeout = "500"
+  parser      = name == "both" ? "docker_json" : null
+  key_content = name == "both" ? "log" : null
+  rules = [
+    { state = "start_state", regex = "/^\\S/", next_state = "cont" },
+    { state = "cont", regex = "/^\\s/", next_state = "cont" },
+  ]
+}]
+outputs_ = [for name in ["both", "none"] : {
+  name             = "stdout"
+  match            = name
+  extra_properties = [{ key = "format", value = "json_lines" }]
+  processors       = [{ name = "content_modifier", extra_properties = [{ key = "action", value = "insert" }, { key = "key", value = "to" }, { key = "value", value = name }] }]
+}]
+'''
+input = """
+{\"log\":\"a\\n\"}
+{\"log\":\"  b\\n\"}
+"""
+records = [
+  { log = "a\n  b\n", to = "both" },
+  { log = "{\"log\":\"a\\n\"}\n", to = "none" }, { log = "{\"log\":\"  b\\n\"}\n", to = "none" },
+]
+log = ""

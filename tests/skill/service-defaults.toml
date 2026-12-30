@@ -1,0 +1,29 @@
+# The defaults of the settings in `service`. `fluent-bit -J` doesn't list them,
+# so they come from the source of these versions: flb_config_init() in
+# src/flb_config.c, and the constants it uses from include/fluent-bit/.
+#
+# For another version of Fluent Bit, compare all of them with its source, and
+# then add the version here.
+
+versions = ["4.2.2", "5.2.2"]
+
+[defaults]
+flush = "1"
+grace = "5"
+log_level = "info"
+log_file = "none"
+http_server = "off"
+http_listen = "0.0.0.0"
+http_port = "2020"
+parsers_file = "none"
+storage_path = "none"
+"scheduler.base" = "5"
+"scheduler.cap" = "2000"
+"storage.max_chunks_up" = "128"
+"storage.metrics" = "on"
+health_check = "off"
+hc_errors_count = "5"
+hc_retry_failure_count = "5"
+hc_period = "60"
+hot_reload = "off"
+"json.escape_unicode" = "true"

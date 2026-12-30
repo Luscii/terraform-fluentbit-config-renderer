@@ -16,11 +16,14 @@ Renders [Fluent Bit](https://docs.fluentbit.io/manual/administration/configuring
 
 ## Usage
 
+The module is in our private Terraform registry. `terraform init` needs a login for it: [on your own machine or in GitHub Actions](https://github.com/OmronHealthCare-OHI/terraform-credentials-registry#readme). Without one, use the module from GitHub: `git::https://github.com/Luscii/terraform-fluentbit-config-renderer?ref=<version>`.
+
 ### Minimal
 
 ```hcl
 module "fluent_bit" {
-  source = "github.com/Luscii/terraform-fluentbit-config-renderer"
+  source  = "registry.connectstudios.com/luscii/config-renderer/fluentbit"
+  version = "1.0.0"
 
   inputs = [
     {
@@ -177,6 +180,10 @@ See [examples/routing](./examples/routing/).
 
 Plugin names, plugin settings and regular expressions are not checked. For those, run the rendered files through Fluent Bit. If it can't read a regular expression in a condition, the condition never matches and you get no error.
 
+## For AI assistants
+
+The module has a [skill](./skill/SKILL.md): how to write a configuration for this module, which plugins and settings to use, what loses log lines without a message, and how to find out why logs don't arrive. An assistant that is connected to the registry over MCP reads it from there, for the version you use.
+
 ## Examples
 
 - [basic](./examples/basic/): one input, one output
@@ -202,12 +209,18 @@ terraform test
 ./scripts/validate-examples.sh
 ```
 
+```bash
+./scripts/validate-skill.py
+```
+
 `terraform test` checks the rendered text and the validations. `test-runtime.sh` needs Docker and `jq`. It starts real Fluent Bit containers, feeds them log lines, and compares the records that come out. It takes about half a minute once the images are downloaded, and CI runs the same scripts on every pull request.
 
 It covers:
 
 - both formats (processors and routes: only YAML), on Fluent Bit 4.2.2 (AWS for Fluent Bit 3.2.0, for ECS) and 5.2.2
 - the ECS startup, through the real init image. The files come from disk instead of S3.
+
+`validate-skill.py` checks the skill: its examples start, its settings and defaults exist in both versions, and Fluent Bit does what the warnings say. It needs Docker and Python 3.11. If you change an input or a Fluent Bit version, it shows what to change in the skill. To check a part, name it, such as `./scripts/validate-skill.py tables`.
 
 To test your own configuration, add a directory to [tests/runtime](./tests/runtime/) with three files, then run `./scripts/test-runtime.sh <directory>`:
 
