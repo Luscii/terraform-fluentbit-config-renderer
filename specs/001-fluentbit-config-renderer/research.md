@@ -97,7 +97,9 @@ init process configuration are out of scope.
 - Downloads to `/init/fluent-bit-init-s3-files/` in the container
 - Creates main `fluent-bit-init.conf` with `@INCLUDE` directives
 - Parser files are auto-detected and loaded with `-R` flags
-- Supports both `.conf` (classic) and `.yaml` files
+- Loads classic files only. It includes a `.yaml` file in its classic
+  configuration too, and Fluent Bit then stops (tested with
+  `init-3.2.0`)
 - ECS metadata variables are injected automatically
 
 **Implications for this module**:
