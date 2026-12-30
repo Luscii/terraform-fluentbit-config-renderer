@@ -14,6 +14,12 @@ Things to keep when you copy this:
 - **Classic format.** The init image can't load YAML.
 - **`FLUENT_BIT_CONFIG_HASH`.** The files are only read at startup. The hash changes the task definition when the configuration changes, so your next deployment picks it up.
 
+### Rolling back
+
+The two S3 files always hold the newest configuration. A task from an older revision loads those too, for example when the deployment circuit breaker goes back to that revision. To get the old filters and parsers back, apply the older Terraform code.
+
+Don't solve this with a hash in the file names. Terraform then deletes the old files, and a task from an older revision can't start, because the init image stops when it can't download a file. If every revision must keep its own configuration, upload the files outside this Terraform state, under a new name for each version, and keep them as long as you may need that revision.
+
 ## Usage
 
 You need an S3 bucket and an ECS task execution role that can write to the log group.
