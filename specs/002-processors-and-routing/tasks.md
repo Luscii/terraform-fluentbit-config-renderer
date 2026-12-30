@@ -69,3 +69,5 @@ Found in the review of the pull request.
 
 - [x] T029 `tests/routes.tftest.hcl` rejects an input with routes that 4.2.2 can confuse with another one, and the case `routes-and-tags` has the input with routes last; both failed before T030
 - [x] T030 Add the check for FR-006 to `inputs`, and describe the alias in the README
+- [x] T031 `tests/routes.tftest.hcl` rejects an alias of an input or output that is empty or has spaces around it; each failed without T032
+- [x] T032 Add that check to `inputs` and `outputs_` (FR-006)

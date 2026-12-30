@@ -57,6 +57,9 @@ where noted.
 | An input with routes has no alias, and another input has the same plugin | **4.2.2 gives the routes to the first of them that has none yet**, so both inputs can send to the wrong outputs; 5.2.2 does it right | FR-006 |
 | An input with routes shares its alias with another input | The same | FR-006 |
 | An input with routes has no alias, and capitals in its plugin name (`Tail`) | **4.2.2 finds no input**, logs a warning and ignores the routes; 5.2.2 does it right | FR-006 |
+| The alias of an input or output is empty | Doesn't start | FR-006 |
+| Two inputs have aliases that differ only in the spaces around them (`" app "` and `"app"`) | **4.2.2 gives the routes to the first of them**; 5.2.2 does it right | FR-006 |
+| The alias of an output has spaces around it, and a route names it | Finds no output and logs a warning; the records go to the default route, or disappear without one | FR-006 |
 | No route matches and there is no default route | Drops the record, no message | FR-007 |
 | An output matches the tag, but no route of that input names it | Gets nothing from that input | FR-008 |
 | Exactly one input and one output | **4.2.2 ignores the routes** and sends everything; 5.2.2 routes | FR-009 |
@@ -209,7 +212,8 @@ the result.
   it. Module MUST reject an output that two routes of the same input
   name. Module MUST reject an input with routes unless no other input
   has its alias or, when it has none, no other input has its plugin and
-  the plugin name is in lower case.
+  the plugin name is in lower case. Module MUST reject an alias of an
+  input or output that is empty or has spaces around it.
 - **FR-007**: An input with routes MUST have exactly one default route,
   which receives the records that no other route matches.
 - **FR-008**: When every input has routes, module MUST reject an output

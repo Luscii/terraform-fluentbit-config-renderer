@@ -282,6 +282,68 @@ run "input_with_routes_has_capitals_in_its_plugin_name" {
   expect_failures = [var.inputs]
 }
 
+# Fluent Bit doesn't start with an empty alias.
+run "input_with_an_empty_alias" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "tail" },
+      { name = "tail", alias = "", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# Fluent Bit 4.2 takes " app " for "app", so the routes would go to the first input.
+run "input_alias_with_spaces_around_it" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "tail", alias = " app " },
+      { name = "tail", alias = "app", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+run "output_with_an_empty_alias" {
+  command = plan
+  variables {
+    inputs   = [{ name = "dummy" }]
+    outputs_ = [{ name = "stdout", alias = "" }]
+  }
+  expect_failures = [var.outputs_]
+}
+
+# A route can't find this output, and its records are lost.
+run "output_alias_with_a_space_after_it" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", routes = [{ name = "other", default = true, outputs = ["alerts "] }] }]
+    outputs_ = [
+      { name = "stdout", alias = "alerts " },
+      { name = "null" },
+    ]
+  }
+  expect_failures = [var.outputs_]
+}
+
+# A space inside an alias is fine.
+run "alias_with_a_space_inside" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "tail" },
+      { name = "tail", alias = "my app", routes = [{ name = "other", default = true, outputs = ["all alerts"] }] },
+    ]
+    outputs_ = [{ name = "stdout", alias = "all alerts" }]
+  }
+  assert {
+    condition     = strcontains(output.yaml_config, "my app")
+    error_message = "An alias can contain a space."
+  }
+}
+
 run "route_condition_unknown_operator" {
   command = plan
   variables {

@@ -316,6 +316,14 @@ variable "inputs" {
     error_message = "Two routes of one input can't name the same output: Fluent Bit sends it the records of only one of them, and the others are lost. Use two outputs with the same destination, each with its own alias."
   }
 
+  # Without this, the next check could miss that two aliases are the same.
+  validation {
+    condition = alltrue([
+      for s in var.inputs : s.alias == null ? true : can(regex("^\\S(.*\\S)?$", s.alias))
+    ])
+    error_message = "An alias must not be empty or have spaces around it: Fluent Bit doesn't start with an empty one, and 4.2 ignores the spaces."
+  }
+
   # Fluent Bit 4.2 looks up the input of a set of routes by alias, or without
   # one by plugin name, and takes the first that fits.
   validation {
@@ -434,6 +442,13 @@ variable "outputs_" {
     like the processors in inputs, exist in YAML only, and make both
     classic outputs null.
   EOT
+
+  validation {
+    condition = alltrue([
+      for s in var.outputs_ : s.alias == null ? true : can(regex("^\\S(.*\\S)?$", s.alias))
+    ])
+    error_message = "An alias must not be empty or have spaces around it: Fluent Bit doesn't start with an empty one, and a route doesn't find an output with spaces around its alias."
+  }
 
   validation {
     condition = alltrue([
