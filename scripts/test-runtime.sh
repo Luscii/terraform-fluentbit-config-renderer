@@ -35,8 +35,10 @@ CASES_DIR="$ROOT/tests/runtime"
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
 # 1. AWS for Fluent Bit 3.2.0 = Fluent Bit 4.2.2, what ECS tasks run (FireLens).
 # 2. The current upstream release, to catch what the next upgrade would break.
-IMAGES="${FLUENT_BIT_IMAGES:-public.ecr.aws/aws-observability/aws-for-fluent-bit:3.2.0 fluent/fluent-bit:5.2.2}"
-ECS_INIT_IMAGE="${ECS_INIT_IMAGE:-public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.2.0}"
+# The AWS images come from Docker Hub. public.ecr.aws has the same ones, but can
+# refuse downloads from CI runners ("Data limit exceeded").
+IMAGES="${FLUENT_BIT_IMAGES:-amazon/aws-for-fluent-bit:3.2.0 fluent/fluent-bit:5.2.2}"
+ECS_INIT_IMAGE="${ECS_INIT_IMAGE:-amazon/aws-for-fluent-bit:init-3.2.0}"
 
 WORK="$(mktemp -d)"
 RUN_ID="fluentbit-test-$$"
