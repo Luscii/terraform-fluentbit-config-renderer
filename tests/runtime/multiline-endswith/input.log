@@ -1,0 +1,5 @@
+SELECT a
+FROM b;
+[error] payment
+failed;
+DELETE c;

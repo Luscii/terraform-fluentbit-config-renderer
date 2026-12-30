@@ -1,21 +1,11 @@
-# Basic Example
+# Basic example
 
-Minimal configuration showing the essential inputs required to use this module.
-
-## Purpose
-
-Demonstrates the simplest possible setup to get started with this module.
-
-## Usage
+Tails log files and prints them to stdout: one input, one output.
 
 ```bash
 terraform init
-terraform plan
 terraform apply
+terraform output -raw classic_config
 ```
 
-## Cleanup
-
-```bash
-terraform destroy
-```
+It creates no resources.

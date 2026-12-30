@@ -1,0 +1,2 @@
+{"log":"2026-12-30 10:00:00 ERROR boom\njava.lang.IllegalStateException: bad\n    at com.foo.Bar(Bar.java:1)\nCaused by: java.io.IOException: worse\n    at com.foo.Baz(Baz.java:2)\n"}
+{"log":"2026-12-30 10:00:01 INFO next\n"}

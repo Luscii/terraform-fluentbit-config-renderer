@@ -1,165 +1,172 @@
-# terraform-module-template
+# terraform-fluentbit-config-renderer
 
-Template repository for creating standardized Terraform modules following Luscii conventions.
+Renders [Fluent Bit](https://docs.fluentbit.io/manual/administration/configuring-fluent-bit) configuration from Terraform variables, in classic and YAML format. It creates no resources: you get strings to put in S3, a mounted file or a container image.
 
-## Features
+## Which output to use
 
-- ✅ **CloudPosse Label Integration** - Consistent resource naming and tagging
-- ✅ **TDD Workflow** - Test-driven development with Gherkin scenarios
-- ✅ **Complete Examples** - Basic and complete usage examples
-- ✅ **Comprehensive Testing** - Terraform native tests with mocking support
-- ✅ **Agent Orchestration** - Intelligent workflow with handoffs and feedback loops
-- ✅ **Documentation Standards** - terraform-docs integration
-- ✅ **Pre-commit Hooks** - Automated validation and formatting
+| Where Fluent Bit runs | Use | How to load it |
+|---|---|---|
+| ECS with FireLens | `classic_config` and `classic_parsers_config` | Two files in S3, loaded by the AWS `init-` image. Set only `filters` and `parsers`; FireLens generates the rest. See [examples/ecs-firelens](./examples/ecs-firelens/). |
+| Anywhere else | `yaml_config` | One file: `fluent-bit -c fluent-bit.yaml` |
+| Anywhere else, classic format | `classic_config` and `classic_parsers_config` | `fluent-bit -R parsers.conf -c fluent-bit.conf`, or point `service.parsers_file` at the parsers file |
 
-## Quick Start
+- **YAML does not work with the AWS init image.** It includes your files in a classic configuration, and Fluent Bit then refuses to start.
+- **Classic is on its way out.** Fluent Bit [deprecates it at the end of 2026](https://docs.fluentbit.io/manual/administration/configuring-fluent-bit), but version 5.2 still runs it. Use YAML where you can.
+- **Classic parsers need to be loaded.** If you save `classic_parsers_config` but don't load it, the parsers you refer to don't exist.
 
-### Use as Template
+## Usage
 
-1. Click "Use this template" on GitHub
-2. Create new repository with pattern: `terraform-{provider}-{name}`
-3. Clone and customize for your module
+### Minimal
 
-### Using This Module
+```hcl
+module "fluent_bit" {
+  source = "github.com/Luscii/terraform-fluentbit-config-renderer"
 
-```terraform
-module "label" {
-  source  = "cloudposse/label/null"
-  version = "0.25.0"
+  inputs = [
+    {
+      name = "tail"
+      tag  = "app.logs"
+      extra_properties = [
+        { key = "Path", value = "/var/log/*.log" },
+      ]
+    }
+  ]
 
-  namespace   = "luscii"
-  environment = "production"
-  name        = "example"
-}
-
-module "example" {
-  source = "github.com/Luscii/terraform-module-template"
-
-  name = module.label.name
-
-  context = module.label.context
+  outputs_ = [{ name = "stdout" }]
 }
 ```
+
+`classic_config` is then:
+
+```ini
+[INPUT]
+    Name tail
+    Tag  app.logs
+    Path /var/log/*.log
+
+[OUTPUT]
+    Name  stdout
+    Match *
+```
+
+The variable is called `outputs_`, with an underscore, to keep it apart from Terraform's own outputs.
+
+### Plugin settings
+
+Settings that every plugin shares have their own attribute, such as `tag`, `match` and `log_level`. Everything else goes in `extra_properties`, a list of keys and values. The order is kept, and a key may repeat:
+
+```hcl
+filters = [
+  {
+    name = "modify"
+    extra_properties = [
+      { key = "Rename", value = "msg message" },
+      { key = "Add", value = "team platform" },
+      { key = "Add", value = "source php" },
+    ]
+  }
+]
+```
+
+In `inputs`, `filters` and `outputs_`, put entries with the same key next to each other. In YAML they become one list (`Add: ["team platform", "source php"]`). If something else has to happen in between, use two filters.
+
+Fluent Bit doesn't accept such a list in `service`, `parsers` and `multiline_parsers`, so there the YAML repeats the key. Fluent Bit reads that correctly, but a strict YAML parser such as `yamldecode()` rejects it.
+
+### Multiline logs
+
+```hcl
+multiline_parsers = [
+  {
+    name = "java-stack"
+    type = "regex"
+    rules = [
+      {
+        state      = "start_state"
+        regex      = "/^\\d{4}-\\d{2}-\\d{2} /"
+        next_state = "cont"
+      },
+      {
+        state      = "cont"
+        regex      = "/^(\\s+at |Caused by: |[\\w.]+(Exception|Error))/"
+        next_state = "cont"
+      }
+    ]
+  }
+]
+```
+
+Write the pattern between slashes, as Fluent Bit should see it. The module adds the quotes that classic format needs. Refer to the parser from an input with the key `multiline.parser`.
+
+When each line is wrapped in JSON, as Docker does in its log files, also set `parser` to a parser with format `json`, and `key_content` to the field with the text. Without both, no lines are joined, and Fluent Bit gives no error. See [this test case](tests/runtime/multiline-json/case.tfvars).
+
+## What is checked
+
+`terraform plan` fails on mistakes that Fluent Bit only reports when the container starts:
+
+- an unknown `log_level`, parser `format` or multiline `type`
+- a `regex` parser without a `regex`
+- multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
+- a multiline rule with an empty state in its list, or with a `regex` that isn't between slashes
+- an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
+- a `retry_limit` that Fluent Bit doesn't know, such as `0` or `unlimited`. It then drops the records after one retry
+- a line break in a value, and an empty value in any attribute
+- two parsers with the same name, and two multiline parsers whose names differ only in capitals. Fluent Bit ignores the second one
+- a multiline parser with the name of a built-in one, such as `java`. Fluent Bit ignores yours
+- a `time_offset` that isn't like `+0200`
+
+Plugin names, plugin settings and regular expressions are not checked. For those, run the rendered files through Fluent Bit.
 
 ## Examples
 
-### Minimal Setup
+- [basic](./examples/basic/): one input, one output
+- [complete](./examples/complete/): every section type
+- [ecs-firelens](./examples/ecs-firelens/): an ECS task that loads its filters and parsers from S3
 
-```terraform
-module "basic" {
-  source = "github.com/Luscii/terraform-module-template"
-
-  name = "my-resource"
-
-  context = module.label.context
-}
-```
-
-### Advanced Setup
-
-For complete examples with all features, see [examples/](./examples/).
-
-## Development Workflow
-
-### Test-Driven Development
-
-1. **Create Feature Scenarios** (`docs/features/`)
-   ```bash
-   # AI agent: scenario-shaper
-   ```
-
-2. **Generate Tests** (`tests/*.tftest.hcl`)
-   ```bash
-   # AI agent: terraform-tester
-   ```
-
-3. **Implement Module** (`main.tf`, `*.tf`)
-   ```bash
-   # AI agent: terraform-module-specialist
-   terraform test  # Validate implementation
-   ```
-
-4. **Create Documentation** (`README.md`, descriptions)
-   ```bash
-   # AI agent: documentation-specialist
-   terraform-docs markdown . --output-file README.md
-   ```
-
-5. **Build Examples** (`examples/`)
-   ```bash
-   # AI agent: examples-specialist
-   ```
-
-### Pre-commit Hooks
+## Testing
 
 ```bash
-# Install pre-commit
-brew install pre-commit
-
-# Install hooks
-pre-commit install
-
-# Run manually
-pre-commit run --all-files
+terraform init
 ```
 
-## Directory Structure
-
-```
-terraform-{provider}-{name}/
-├── .github/
-│   ├── agents/              # AI agent specifications
-│   ├── instructions/        # Development standards
-│   └── workflows/           # CI/CD pipelines
-├── docs/
-│   ├── adr/                 # Architecture Decision Records
-│   └── features/            # Gherkin feature files
-├── examples/
-│   ├── basic/               # Minimal example
-│   └── complete/            # Full-featured example
-├── tests/                   # Terraform tests
-├── main.tf                  # Primary resources
-├── variables.tf             # Input variables
-├── outputs.tf               # Output values
-├── versions.tf              # Version constraints
-├── README.md                # This file
-└── LICENSE                  # License information
+```bash
+terraform test
 ```
 
-## Standards and Instructions
-
-All development follows standards in `.github/instructions/`:
-
-- **terraform.instructions.md** - Terraform code standards
-- **documentation.instructions.md** - Documentation guidelines
-- **examples.instructions.md** - Example creation
-- **terraform-tests.instructions.md** - Testing guide
-- **file-structure.instructions.md** - Module organization
-- **adr.instructions.md** - ADR documentation
-
-## Agent Workflow
-
-### Happy Path (Automatic)
-```
-implementation-plan → scenario-shaper → terraform-tester →
-terraform-module-specialist → documentation-specialist → examples-specialist
+```bash
+./scripts/test-runtime.sh
 ```
 
-### Feedback Loops (Manual/Conditional)
-- Module ↔ Tester (test adjustments)
-- Module → Scenario (scenario issues)
-- Module → Plan (critical architecture issues)
-- Docs → Module (documentation gaps)
-- Examples → Module (module issues)
+```bash
+./scripts/validate-examples.sh
+```
 
-## Configuration
+`terraform test` checks the rendered text and the validations. `test-runtime.sh` needs Docker and `jq`. It starts real Fluent Bit containers, feeds them log lines, and compares the records that come out. It takes about half a minute once the images are downloaded, and CI runs the same scripts on every pull request.
+
+It covers:
+
+- both formats, on Fluent Bit 4.2.2 (AWS for Fluent Bit 3.2.0, for ECS) and 5.2.2
+- the ECS startup, through the real init image. The files come from disk instead of S3.
+
+To test your own configuration, add a directory to [tests/runtime](./tests/runtime/) with three files, then run `./scripts/test-runtime.sh <directory>`:
+
+| File | Contents |
+|---|---|
+| `case.tfvars` | The module input. The `tail` input reads `/case/input.log`; the output is `stdout` with `Format` set to `json_lines`. |
+| `input.log` | The log lines to send |
+| `expected.jsonl` | The records that should come out, in order. At least one, otherwise the case also passes when nothing is read. Include `date` only if the case is about time parsing. |
+
+Other `.conf` files in the directory are available to the case in `/case`. For an ECS case, add a `firelens.conf` with the input and output that FireLens would generate.
+
+To try another version, set `FLUENT_BIT_IMAGES="fluent/fluent-bit:<version>"`.
+
+## Reference
 
 <!-- BEGIN_TF_DOCS -->
 ### Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3.2 |
 
 ### Providers
 
@@ -167,9 +174,7 @@ No providers.
 
 ### Modules
 
-| Name | Source | Version |
-|------|--------|---------|
-| <a name="module_label"></a> [label](#module\_label) | cloudposse/label/null | 0.25.0 |
+No modules.
 
 ### Resources
 
@@ -178,13 +183,19 @@ No resources.
 ### Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
-| <a name="input_context"></a> [context](#input\_context) | Single object for setting entire context at once.<br/>See description of individual variables for details.<br/>Leave string and numeric variables as `null` to use default value.<br/>Individual variable settings (non-null) override settings in context object,<br/>except for attributes, tags, and additional\_tag\_map, which are merged. | `any` | <pre>{<br/>  "additional_tag_map": {},<br/>  "attributes": [],<br/>  "delimiter": null,<br/>  "descriptor_formats": {},<br/>  "enabled": true,<br/>  "environment": null,<br/>  "id_length_limit": null,<br/>  "label_key_case": null,<br/>  "label_order": [],<br/>  "label_value_case": null,<br/>  "labels_as_tags": [<br/>    "unset"<br/>  ],<br/>  "name": null,<br/>  "namespace": null,<br/>  "regex_replace_chars": null,<br/>  "stage": null,<br/>  "tags": {},<br/>  "tenant": null<br/>}</pre> | no |
-| <a name="input_name"></a> [name](#input\_name) | Name of the resource to be labeled. This is used to generate the label key and value. | `string` | n/a | yes |
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_filters"></a> [filters](#input\_filters) | List of Fluent Bit FILTER sections. Each entry defines a<br/>processing step (e.g., grep, modify, kubernetes). The name<br/>attribute specifies the plugin. Use match or match\_regex to<br/>select which records to process; match\_regex wins when both are<br/>set. Use extra\_properties for plugin-specific settings. It is an<br/>ordered list, and a key may repeat (e.g. Exclude for grep, Add<br/>for modify). | <pre>list(object({<br/>    name        = string<br/>    match       = optional(string, "*")<br/>    match_regex = optional(string)<br/>    alias       = optional(string)<br/>    log_level   = optional(string)<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  }))</pre> | `[]` | no |
+| <a name="input_inputs"></a> [inputs](#input\_inputs) | List of Fluent Bit INPUT sections. Each entry defines a data<br/>source (e.g., tail, forward, syslog). The name attribute<br/>specifies the plugin. Use extra\_properties for plugin-specific<br/>settings (e.g., Path for tail, Port for forward); it is an<br/>ordered list, and a key may repeat. | <pre>list(object({<br/>    name          = string<br/>    tag           = optional(string)<br/>    alias         = optional(string)<br/>    log_level     = optional(string)<br/>    mem_buf_limit = optional(string)<br/>    storage_type  = optional(string)<br/>    routable      = optional(bool)<br/>    threaded      = optional(bool)<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  }))</pre> | `[]` | no |
+| <a name="input_multiline_parsers"></a> [multiline\_parsers](#input\_multiline\_parsers) | List of Fluent Bit MULTILINE\_PARSER sections. Each entry<br/>defines a multiline log parser with state machine rules. The<br/>type attribute must be one of: regex, endswith, equal (or eq).<br/>Type regex needs rules; the other types need match\_string.<br/>The name must be unique, ignoring capitals, and not that of a<br/>built-in parser: docker, cri, go, java, python, ruby or json.<br/>Rules define state transitions: state is the current state<br/>name (first rule must use "start\_state"), regex is the match<br/>pattern between slashes ("/^\\s+at /"), and next\_state is the<br/>state of the rule that matches the lines that follow. A later rule<br/>can have several states: "cont1,cont2". Write the<br/>pattern as Fluent Bit should see it; the module does the quoting. | <pre>list(object({<br/>    name          = string<br/>    type          = string<br/>    match_string  = optional(string)<br/>    parser        = optional(string)<br/>    key_content   = optional(string)<br/>    flush_timeout = optional(string)<br/>    rules = optional(list(object({<br/>      state      = string<br/>      regex      = string<br/>      next_state = string<br/>    })), [])<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  }))</pre> | `[]` | no |
+| <a name="input_outputs_"></a> [outputs\_](#input\_outputs\_) | List of Fluent Bit OUTPUT sections. The trailing underscore keeps<br/>the name apart from Terraform's own outputs. Each entry defines a<br/>destination (e.g., cloudwatch\_logs, s3, stdout). The name<br/>attribute specifies the plugin. Use match or match\_regex to<br/>select which records to send; match\_regex wins when both are set.<br/>Fluent Bit retries once and then drops the records; retry\_limit<br/>changes that to a number, no\_limits or no\_retries.<br/>Use extra\_properties for plugin-specific settings (e.g., region,<br/>log\_group\_name); it is an ordered list, and a key may repeat. | <pre>list(object({<br/>    name        = string<br/>    match       = optional(string, "*")<br/>    match_regex = optional(string)<br/>    alias       = optional(string)<br/>    log_level   = optional(string)<br/>    retry_limit = optional(string)<br/>    workers     = optional(number)<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  }))</pre> | `[]` | no |
+| <a name="input_parsers"></a> [parsers](#input\_parsers) | List of Fluent Bit PARSER sections. Each entry defines a log<br/>parser. The format attribute must be one of: json, regex,<br/>ltsv, logfmt. When format is "regex", the regex attribute is<br/>required. Use extra\_properties for less common settings like<br/>Decode\_Field, Skip\_Empty\_Values, etc.; it is an ordered list, and<br/>a key may repeat. | <pre>list(object({<br/>    name        = string<br/>    format      = string<br/>    regex       = optional(string)<br/>    time_key    = optional(string)<br/>    time_format = optional(string)<br/>    time_keep   = optional(bool)<br/>    time_offset = optional(string)<br/>    types       = optional(string)<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  }))</pre> | `[]` | no |
+| <a name="input_service"></a> [service](#input\_service) | Fluent Bit SERVICE section. Controls global engine behavior.<br/>At most one SERVICE section is allowed per configuration.<br/>Use extra\_properties for less common settings like daemon,<br/>dns.mode, scheduler.*, storage.sync, etc. extra\_properties is an<br/>ordered list, and a key may repeat (e.g. parsers\_file). | <pre>object({<br/>    flush        = optional(string)<br/>    grace        = optional(number)<br/>    log_level    = optional(string, "info")<br/>    log_file     = optional(string)<br/>    http_server  = optional(string)<br/>    http_listen  = optional(string)<br/>    http_port    = optional(number)<br/>    parsers_file = optional(string)<br/>    storage_path = optional(string)<br/>    extra_properties = optional(list(object({<br/>      key   = string<br/>      value = string<br/>    })), [])<br/>  })</pre> | `null` | no |
 
 ### Outputs
 
 | Name | Description |
-|------|-------------|
-| <a name="output_label_context"></a> [label\_context](#output\_label\_context) | Context of the label for subsequent use |
+| ---- | ----------- |
+| <a name="output_classic_config"></a> [classic\_config](#output\_classic\_config) | Rendered Fluent Bit main configuration in classic INI-style format (SERVICE, INPUT, FILTER, OUTPUT sections). |
+| <a name="output_classic_parsers_config"></a> [classic\_parsers\_config](#output\_classic\_parsers\_config) | Rendered Fluent Bit parsers configuration in classic INI-style format (PARSER, MULTILINE\_PARSER sections). Save it as a separate file and load it with service.parsers\_file or the -R flag; the AWS init image adds -R by itself. Without that, Fluent Bit does not know these parsers. |
+| <a name="output_yaml_config"></a> [yaml\_config](#output\_yaml\_config) | Rendered Fluent Bit configuration in YAML format (all sections in one file). |
 <!-- END_TF_DOCS -->

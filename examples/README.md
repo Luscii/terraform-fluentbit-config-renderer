@@ -1,62 +1,18 @@
 # Examples
 
-This directory contains examples demonstrating various ways to use this module.
+| Example | Shows | Needs AWS |
+|---|---|---|
+| [basic](./basic/) | One input and one output | No |
+| [complete](./complete/) | Every section type, a repeated key and a multiline parser | No |
+| [ecs-firelens](./ecs-firelens/) | An ECS task that loads its filters and parsers from S3 | Yes |
 
-## Available Examples
-
-### [Basic Example](./basic/)
-
-Minimal configuration showing the essential inputs required to use this module.
-
-**Use this when:** You want the simplest possible setup to get started.
-
-**Demonstrates:**
-- Required variables only
-- Minimal working configuration
-- Basic module usage
-- CloudPosse label integration
-
----
-
-### [Complete Example](./complete/)
-
-Full-featured configuration demonstrating all major features and optional parameters.
-
-**Use this when:** You need a production-ready configuration with common features.
-
-**Demonstrates:**
-- All important optional features
-- Integration with CloudPosse label module
-- Output usage
-- Production best practices
-- Advanced tagging
-
----
-
-## Running Examples
-
-Each example is self-contained. To run an example:
+`basic` and `complete` only render text, so applying them creates nothing:
 
 ```bash
-cd {example-directory}
+cd examples/basic
 terraform init
-terraform plan
 terraform apply
+terraform output -raw classic_config
 ```
 
-## Prerequisites
-
-Common prerequisites for all examples:
-
-- Terraform >= 1.3
-- AWS Provider >= 6.0
-- Valid AWS credentials configured
-
-## Cleaning Up
-
-To remove resources created by an example:
-
-```bash
-cd {example-directory}
-terraform destroy
-```
+`./scripts/validate-examples.sh` checks all of them without AWS credentials. CI runs it on every pull request.
