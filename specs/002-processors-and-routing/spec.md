@@ -62,6 +62,7 @@ where noted.
 | The alias of an output has spaces around it, and a route names it | Finds no output and logs a warning; the records go to the default route, or disappear without one | FR-006 |
 | The alias of an input with routes has a `${VAR}` in it | **4.2.2 gives the routes to another input**; 5.2.2 does it right | FR-006 |
 | The alias of an output has a `${VAR}` in it, and a route names it | Finds no output, as with spaces | FR-006 |
+| The name of a route is empty | **Loses the records**, no message about the name | FR-006 |
 | No route matches and there is no default route | Drops the record, no message | FR-007 |
 | An output matches the tag, but no route of that input names it | Gets nothing from that input | FR-008 |
 | Exactly one input and one output | **4.2.2 ignores the routes** and sends everything; 5.2.2 routes | FR-009 |
@@ -73,6 +74,7 @@ where noted.
 | `${VAR}` in the value of a condition | Not replaced, so it never matches | FR-005 |
 | Numbers written as text (`"500"`) in a route | Compared as numbers | None needed |
 | `gt`, `gte`, `lt` or `lte` in a processor condition | **Compares with 0**, unless the number has a decimal point and no quotes (`500.0`) | FR-011 |
+| The name of a processor is empty | Doesn't start | FR-002 |
 | A condition on a filter that is used as a processor | **4.2.2 ignores the condition** and changes every record; 5.2.2 applies it | FR-004 |
 | `match: "*"` on outputs that routes use | Doesn't affect the routes, but an input without routes still sends to them | FR-010 |
 | Repeated key in a processor, as a list | Works | FR-002 |
@@ -183,7 +185,7 @@ the result.
 
 - **FR-001**: Module MUST accept an ordered list of log processors on
   each input and each output, and render them in that order.
-- **FR-002**: A processor MUST have a name and MUST support
+- **FR-002**: A processor MUST have a non-empty name and MUST support
   plugin-specific settings in the same way as `extra_properties` in
   spec 001: ordered, and a key may repeat.
 - **FR-003**: A processor MAY have a condition.
@@ -207,8 +209,8 @@ the result.
 **Routes**
 
 - **FR-006**: Module MUST accept an ordered list of log routes on each
-  input. A route has a name that is unique within the input, a
-  condition, and one or more outputs. Module MUST reject a route to an
+  input. A route has a name that isn't empty and is unique within the
+  input, a condition, and one or more outputs. Module MUST reject a route to an
   output unless exactly one output has that `alias` and no other output
   has it as its plugin name or as the name that Fluent Bit generates for
   it. Module MUST reject an output that two routes of the same input

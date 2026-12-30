@@ -381,6 +381,15 @@ run "alias_with_a_variable_without_routes" {
   }
 }
 
+# Fluent Bit then loses the records, without an error.
+run "route_empty_name" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", routes = [{ name = "", default = true, outputs = ["alerts"] }] }]
+  }
+  expect_failures = [var.inputs]
+}
+
 run "route_condition_unknown_operator" {
   command = plan
   variables {

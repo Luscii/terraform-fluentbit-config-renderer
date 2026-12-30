@@ -158,7 +158,7 @@ See [examples/routing](./examples/routing/).
 - a `regex` parser without a `regex`
 - multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
 - an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
-- a line break in a value, except in a processor, and an empty value in any attribute
+- a line break in a value, except in a processor, and an empty value in any attribute, also in the name of a processor or route
 - two parsers with the same name, and a `time_offset` that isn't like `+0200`
 - a route to an alias that doesn't exist, isn't unique, or is also a name that Fluent Bit uses for another output, an output in two routes of one input, and an output that no route uses
 - a missing default route

@@ -174,6 +174,11 @@ variable "inputs" {
   }
 
   validation {
+    condition     = alltrue([for p in flatten(var.inputs[*].processors) : trimspace(p.name) != ""])
+    error_message = "A processor needs a name: Fluent Bit doesn't start with an empty one."
+  }
+
+  validation {
     condition = alltrue([
       for p in flatten(var.inputs[*].processors) :
       length(setintersection([for e in p.extra_properties : lower(e.key)], ["name", "condition"])) == 0
@@ -278,6 +283,11 @@ variable "inputs" {
       )
     ])
     error_message = "Fluent Bit does not replace $${VAR} in the value of a rule, so the rule never matches. Pass the value from Terraform instead."
+  }
+
+  validation {
+    condition     = alltrue([for r in flatten(var.inputs[*].routes) : trimspace(r.name) != ""])
+    error_message = "A route needs a name: with an empty one, Fluent Bit loses the records without an error."
   }
 
   validation {
@@ -495,6 +505,11 @@ variable "outputs_" {
       ]
     ]))
     error_message = "Each extra_properties entry of a processor needs a key of letters, digits, '_', '.' or '-', and a non-empty value."
+  }
+
+  validation {
+    condition     = alltrue([for p in flatten(var.outputs_[*].processors) : trimspace(p.name) != ""])
+    error_message = "A processor needs a name: Fluent Bit doesn't start with an empty one."
   }
 
   validation {

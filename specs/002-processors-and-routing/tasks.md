@@ -73,3 +73,5 @@ Found in the review of the pull request.
 - [x] T032 Add that check to `inputs` and `outputs_` (FR-006)
 - [x] T033 `tests/routes.tftest.hcl` rejects a `${VAR}` in an alias when an input has routes, and accepts it without routes; each failed without T034
 - [x] T034 Add that check to `yaml_config` (FR-006)
+- [x] T035 `tests/processors.tftest.hcl` and `tests/routes.tftest.hcl` reject an empty name of a processor or route; each failed without T036
+- [x] T036 Add those checks to `inputs` and `outputs_` (FR-002, FR-006)

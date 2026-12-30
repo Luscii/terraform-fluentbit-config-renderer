@@ -205,6 +205,14 @@ run "processor_value_with_line_breaks" {
 # ── Rejected in inputs and in outputs_ ──
 # Every run differs in one way from a valid processor.
 
+run "input_processor_empty_name" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", processors = [{ name = "" }] }]
+  }
+  expect_failures = [var.inputs]
+}
+
 run "input_processor_reserved_key_name" {
   command = plan
   variables {
@@ -347,6 +355,14 @@ run "input_processor_condition_unknown_combination" {
     inputs = [{ name = "dummy", processors = [{ name = "content_modifier", condition = { op = "xor", rules = [{ field = "$level", op = "eq", value = "error" }] } }] }]
   }
   expect_failures = [var.inputs]
+}
+
+run "output_processor_empty_name" {
+  command = plan
+  variables {
+    outputs_ = [{ name = "stdout", processors = [{ name = " " }] }]
+  }
+  expect_failures = [var.outputs_]
 }
 
 run "output_processor_reserved_key_name" {
