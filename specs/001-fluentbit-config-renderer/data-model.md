@@ -77,7 +77,7 @@ to handle the "duplicate key" pattern in a type-safe way:
 
 ```hcl
 rules = optional(list(object({
-  state      = string    # State name (first must be "start_state")
+  state      = string    # State name (first must be "start_state"; later ones can be "a,b")
   regex      = string    # Match pattern
   next_state = string    # Target state for continuation
 })), [])

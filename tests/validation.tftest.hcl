@@ -281,6 +281,68 @@ run "multiline_unknown_next_state" {
   expect_failures = [var.multiline_parsers]
 }
 
+# Fluent Bit accepts several states in a later rule ...
+run "multiline_rule_with_several_states" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name = "m"
+        type = "regex"
+        rules = [
+          { state = "start_state", regex = "/^x/", next_state = "cont1" },
+          { state = "cont1, cont2", regex = "/^y/", next_state = "cont2" },
+        ]
+      }
+    ]
+  }
+
+  assert {
+    condition     = strcontains(output.classic_parsers_config, "rule \"cont1, cont2\" \"/^y/\" \"cont2\"")
+    error_message = "A rule can have several states, separated by commas"
+  }
+}
+
+# ... but with start_state in a list, it never joins lines and logs nothing.
+run "multiline_start_state_in_a_list" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name = "m"
+        type = "regex"
+        rules = [
+          { state = "start_state,cont", regex = "/^x/", next_state = "cont" },
+          { state = "cont", regex = "/^y/", next_state = "cont" },
+        ]
+      }
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_next_state_is_a_list" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      {
+        name = "m"
+        type = "regex"
+        rules = [
+          { state = "start_state", regex = "/^x/", next_state = "cont1,cont2" },
+          { state = "cont1,cont2", regex = "/^y/", next_state = "cont2" },
+        ]
+      }
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
 run "inputs_extra_property_shadows_attribute" {
   command = plan
 
