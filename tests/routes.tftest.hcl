@@ -344,6 +344,43 @@ run "alias_with_a_space_inside" {
   }
 }
 
+# Fluent Bit replaces a variable in an alias, but not where routes look for it.
+run "routes_and_an_input_alias_with_a_variable" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "tail" },
+      { name = "tail", alias = "$${APP}", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+    ]
+    outputs_ = [{ name = "stdout", alias = "alerts" }]
+  }
+  expect_failures = [output.yaml_config]
+}
+
+run "routes_and_an_output_alias_with_a_variable" {
+  command = plan
+  variables {
+    inputs = [{ name = "dummy", routes = [{ name = "other", default = true, outputs = ["$${DEST}", "alerts"] }] }]
+    outputs_ = [
+      { name = "stdout", alias = "$${DEST}" },
+      { name = "null", alias = "alerts" },
+    ]
+  }
+  expect_failures = [output.yaml_config]
+}
+
+run "alias_with_a_variable_without_routes" {
+  command = plan
+  variables {
+    inputs   = [{ name = "tail", alias = "$${APP}" }]
+    outputs_ = [{ name = "stdout", alias = "$${DEST}" }]
+  }
+  assert {
+    condition     = strcontains(output.classic_config, "$${APP}") && strcontains(output.classic_config, "$${DEST}")
+    error_message = "Without routes, an alias can contain a variable."
+  }
+}
+
 run "route_condition_unknown_operator" {
   command = plan
   variables {

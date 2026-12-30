@@ -50,6 +50,15 @@ output "yaml_config" {
     ]))}."
   }
 
+  # Fluent Bit replaces the variable in the alias itself, but compares it with
+  # the text in the routes.
+  precondition {
+    condition = length(flatten(var.inputs[*].routes)) == 0 || alltrue([
+      for alias in concat(var.inputs[*].alias, var.outputs_[*].alias) : alias == null ? true : !can(regex("\\$\\{", alias))
+    ])
+    error_message = "When an input has routes, the alias of an input or output can't contain a $${VAR}: Fluent Bit then doesn't find it, and sends the records to the wrong output. Use the text itself, or let Terraform fill it in."
+  }
+
   # Fluent Bit also finds an output by its plugin name, and by the name it
   # generates: <plugin>.<index>, counted over all outputs.
   precondition {

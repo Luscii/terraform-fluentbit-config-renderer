@@ -71,3 +71,5 @@ Found in the review of the pull request.
 - [x] T030 Add the check for FR-006 to `inputs`, and describe the alias in the README
 - [x] T031 `tests/routes.tftest.hcl` rejects an alias of an input or output that is empty or has spaces around it; each failed without T032
 - [x] T032 Add that check to `inputs` and `outputs_` (FR-006)
+- [x] T033 `tests/routes.tftest.hcl` rejects a `${VAR}` in an alias when an input has routes, and accepts it without routes; each failed without T034
+- [x] T034 Add that check to `yaml_config` (FR-006)

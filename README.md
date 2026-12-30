@@ -163,7 +163,7 @@ See [examples/routing](./examples/routing/).
 - a route to an alias that doesn't exist, isn't unique, or is also a name that Fluent Bit uses for another output, an output in two routes of one input, and an output that no route uses
 - a missing default route
 - an input with routes that Fluent Bit 4.2 can confuse with another input
-- an `alias` of an input or output with spaces around it
+- an `alias` of an input or output with spaces around it, or, when an input has routes, with a `${VAR}` in it
 - a condition with an unknown `op`, a field without `$`, or a `${VAR}`, which Fluent Bit doesn't replace there
 
 Plugin names, plugin settings and regular expressions are not checked. For those, run the rendered files through Fluent Bit. If it can't read a regular expression in a condition, the condition never matches and you get no error.
