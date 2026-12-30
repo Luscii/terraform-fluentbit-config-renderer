@@ -75,7 +75,7 @@ render() { # case
 
 normalize() { # keep `date` only when the case asserts on it; compare in ms
   local keep_date="$1"
-  jq -cS --argjson keep "$keep_date" 'if $keep then .date |= (. * 1000 | round) else del(.date) end'
+  jq -cS --argjson keep "$keep_date" 'if $keep and has("date") then .date |= (. * 1000 | round) else del(.date) end'
 }
 
 run_case() { # case format image result-file
@@ -121,8 +121,8 @@ run_case() { # case format image result-file
   docker logs "$id" >"$log" 2>&1
   docker rm -f "$id" >/dev/null
 
-  keep_date=false
-  ! grep -q '"date"' "$expected" || keep_date=true
+  # The time of a record is its own `date`, not one in a nested field.
+  keep_date="$(jq -s 'any(has("date"))' "$expected")"
   normalize "$keep_date" <"$expected" >"$result.expected"
   { grep '^{' "$log" || true; } | normalize "$keep_date" >"$result.actual"
 
