@@ -13,12 +13,16 @@ jobs:
   administration:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read # to read .github/labeler.yml
+      pull-requests: write # to add and remove labels on the pull request
+      issues: write # to create a label that the repository doesn't have yet
     steps:
       - name: PR Labeling
-        uses: srvaroa/labeler@v1.13.0
+        uses: srvaroa/labeler@v1.14.0
         continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   validate:
     uses: ./.github/workflows/validate.yml
     secrets:
