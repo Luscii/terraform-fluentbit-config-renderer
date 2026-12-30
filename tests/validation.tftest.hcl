@@ -92,8 +92,9 @@ run "multiline_parser_type_invalid" {
   variables {
     multiline_parsers = [
       {
-        name = "my-ml-parser"
-        type = "pcre"
+        name         = "my-ml-parser"
+        type         = "pcre"
+        match_string = "END"
       }
     ]
   }
