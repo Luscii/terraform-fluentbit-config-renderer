@@ -671,9 +671,15 @@ def check_cases(cases):
 # --- trial -------------------------------------------------------------------
 
 
-def outputs(config):
-    """The outputs in `config`: (plugin, its lines)."""
-    blocks = re.split(r"(?mi)^(?=    - name: )", config.partition("\n  outputs:\n")[2])[1:]
+def section(config, name):
+    """The lines under `name`, up to the next key that isn't indented further."""
+    found = re.search(rf"(?ms)^( *){name}:\n(.*?)(?=^(?!\1 )|\Z)", config)
+    return found[2] if found else ""
+
+
+def plugins(config, name):
+    """The inputs or outputs in `config`: (plugin, its lines)."""
+    blocks = re.split(r"(?mi)^(?=    - name: )", section(config, name))[1:]
     return [(re.match(r"    - name: [\"']?([\w-]+)", block, re.I)[1].lower(), block) for block in blocks]
 
 
@@ -681,7 +687,7 @@ def to_files(config):
     """Let every output write to /out/<plugin>-<n>, so its records can be read."""
     head = config.partition("\n  outputs:\n")[0]
     out, count = [], {}
-    for plugin, block in outputs(config):
+    for plugin, block in plugins(config, "outputs"):
         count[plugin] = count.get(plugin, 0) + 1
         lines, keep = [], False
         for line in block.splitlines()[1:]:
@@ -726,11 +732,30 @@ def has(config, pattern, indent):
     return re.search(rf"^{indent}(?i:{re.escape(key)}): {value}[\"']?$", config, re.M)
 
 
+def reads(task):
+    """The line with which an input reads the log file of the task."""
+    return rf'(?m)^      (?i:path): "?{re.escape(task["path"])}\*?"?$'
+
+
+def missing_lines(config, task):
+    """What the task needs and `config` doesn't have in the right place. Fluent Bit
+    ignores a setting in another place, such as `storage.type` in the service."""
+    places = [("the service", section(config, "service"), "  ", task.get("service", []))]
+    if "tail" in task:
+        inputs = [block for _, block in plugins(config, "inputs") if re.search(reads(task), block)]
+        places += [(f"the input for {task['path']}", block, "      ", task["tail"]) for block in inputs]
+        if not inputs:
+            return [f"no input reads {task['path']}"]
+    # Each output on its own, because the records of one plugin are added up.
+    places += [(f"the {plugin} output", block, "      ", task["outputs"].get(plugin, [])) for plugin, block in plugins(config, "outputs")]
+    return [f"{place} has nothing like {pattern!r}" for place, text, indent, patterns in places for pattern in patterns if not has(text, pattern, indent)]
+
+
 def for_test(config, task):
     """Read the task's own log lines, from the start, and keep no state."""
     config = re.sub(r"(?mi)^\s+(db\S*|read_from_head|(emitter_)?storage\.\S+): .*\n", "", config)
     if "path" in task:
-        config = re.sub(rf'(?m)^      (?i:path): "?{re.escape(task["path"])}\*?"?$', "      path: /case/input.log\n      read_from_head: true", config)
+        config = re.sub(reads(task), "      path: /case/input.log\n      read_from_head: true", config)
     if "tag" in task:  # the input comes from FireLens, so the answer has none
         source = f"  inputs:\n    - name: tail\n      tag: {task['tag']}\n      path: /case/input.log\n      read_from_head: true\n      parser: test_json\n"
         config = config.replace("pipeline:\n", "pipeline:\n" + source, 1)
@@ -758,14 +783,8 @@ def grade(directory):
                 return wrong(f"Terraform can't render it:\n{error[:1500]}")
             folder = folders["answer"]
             config = (folder / "fluent-bit.yaml").read_text()
-            # Each output on its own, because the records of one plugin are added up.
-            for plugin, block in outputs(config):
-                for pattern in task["outputs"].get(plugin, []):
-                    if not has(block, pattern, "      "):
-                        wrong(f"the {plugin} output has nothing like {pattern!r}")
-            for pattern in task.get("config", []):
-                if not has(config, pattern, " *(?:- )?"):
-                    wrong(f"the configuration has nothing like {pattern!r}")
+            for what in missing_lines(config, task):
+                wrong(what)
             for name in missing_service(service_names(config)):
                 wrong(f"`{name}` isn't a service setting in {IMAGES[0]}")
             for name in incomplete(config):

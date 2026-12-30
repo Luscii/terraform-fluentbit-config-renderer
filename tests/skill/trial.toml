@@ -7,7 +7,8 @@
 #   outputs  for each plugin: patterns for whole lines that every output with that
 #            plugin has to contain, without the spaces and the quote around them.
 #            Capitals count in the value, except in `(?i:…)`
-#   config   the same, for lines anywhere in the rendered YAML
+#   service  the same, for the service section
+#   tail     the same, for every input that reads `path`
 #   path     the log file in the task, replaced by `input`
 #   tag      for FireLens, which adds the input itself: the records' tag
 #   records  what each plugin has to get, from all its outputs together. A line
@@ -151,8 +152,8 @@ the Firehose delivery stream audit in eu-west-1. Remove the field `password`
 before they leave the machine. We run Fluent Bit 4.2.2. Write the module block.
 '''
 path = "/var/log/app/audit.log"
-config = [
-  'storage.path: "?/var/fluent-bit(/.*)?',
+service = ['storage.path: "?/var/fluent-bit(/.*)?']
+tail = [
   'storage.type: "?(?i:filesystem)',
   'db: "?/var/fluent-bit/.+',
 ]

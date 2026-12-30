@@ -397,6 +397,46 @@ class CheckerTest(unittest.TestCase):
             "task 3: the opensearch output has nothing like", "task 4: the datadog output has nothing like", "task 5: the http output has nothing like",
         )  # fmt: skip
 
+    def test_settings_in_the_wrong_place(self):
+        task = {
+            "path": "/var/log/app/audit.log",
+            "service": ['storage.path: "?/data'],
+            "tail": ['storage.type: "?filesystem', 'db: "?/data/.+'],
+            "outputs": {"http": ['port: "?443']},
+        }
+        service, tail = '  storage.path: "/data"\n', '      path: "/var/log/app/audit.log"\n'
+        storage, database = '      storage.type: "filesystem"\n', '      db: "/data/tail.db"\n'
+        dummy, port = '    - Name: "dummy"\n', '      port: "443"\n'
+
+        def missing(service, inputs, output=port):
+            return check.missing_lines(f'service:\n{service}pipeline:\n  inputs:\n{inputs}  outputs:\n    - Name: "http"\n{output}', task)
+
+        tail = '    - Name: "tail"\n' + tail
+        no_storage = """the input for /var/log/app/audit.log has nothing like 'storage.type: "?filesystem'"""
+        no_database = """the input for /var/log/app/audit.log has nothing like 'db: "?/data/.+'"""
+        self.assertEqual(missing(service, tail + storage + database), [])
+        self.assertEqual(missing(service, dummy + tail + storage + database), [])
+        self.assertEqual(missing(service + '  storage.type: "filesystem"\n', tail + database), [no_storage])
+        self.assertEqual(missing(service, tail + dummy + storage + database), [no_storage, no_database])
+        self.assertEqual(missing(service, tail + storage + database + tail), [no_storage, no_database])
+        self.assertEqual(missing(service, tail + database, storage + port), [no_storage])
+        self.assertEqual(missing("", tail + '      storage.path: "/data"\n' + storage + database), ["""the service has nothing like 'storage.path: "?/data'"""])
+        self.assertEqual(missing(service, dummy + storage + database), ["no input reads /var/log/app/audit.log"])
+        self.assertEqual(missing(service + '  port: "443"\n', tail + storage + database, ""), ["""the http output has nothing like 'port: "?443'"""])
+
+    def test_trial_with_storage_in_the_service(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        text = (ROOT / "tests/skill/answers/6.hcl").read_text()
+        wrong = text.replace(', storage_type = "filesystem"', "").replace(
+            'storage_path = "/var/fluent-bit/storage"',
+            'storage_path = "/var/fluent-bit/storage", extra_properties = [{ key = "storage.type", value = "filesystem" }]',
+        )
+        self.assertEqual(wrong.count("filesystem"), 1)
+        (answers / "6.hcl").write_text(wrong)
+        others = [f"task {number}: no module block" for number in range(1, 6)]
+        self.expect(lambda: check.grade(answers), *others, "task 6: the input for /var/log/app/audit.log has nothing like 'storage.type")
+
     def test_trial_with_one_wrong_destination(self):
         answers = check.SKILL / "answers"
         answers.mkdir()
