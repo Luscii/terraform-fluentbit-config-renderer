@@ -102,6 +102,8 @@ Write the pattern between slashes, as Fluent Bit should see it. The module adds 
 A **processor** changes the records of one input or output, without tag matching. A **route** sends a record to an output based on its content:
 
 ```hcl
+parsers = [{ name = "json", format = "json" }]
+
 inputs = [
   {
     name = "tail"
