@@ -227,6 +227,9 @@ conditions.
   require `match_string` and take no rules. The first rule has state
   `start_state` and no other, and every `next_state` is one state of a
   rule. A later rule can have several states, separated by commas.
+  Names are unique, not counting capitals and spaces around them, and
+  not `docker`, `cri`, `go`, `java`, `python`, `ruby` or `json`, which
+  are built in.
 - No value is empty or contains a line break (preconditions on
   `classic_config`).
 

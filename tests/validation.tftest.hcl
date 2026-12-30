@@ -250,6 +250,57 @@ run "multiline_endswith_without_match_string" {
   expect_failures = [var.multiline_parsers]
 }
 
+run "multiline_parsers_with_the_same_name" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      { name = "stack", type = "endswith", match_string = "\\" },
+      { name = "stack", type = "endswith", match_string = "-" },
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+# Fluent Bit ignores capitals here, unlike in the names of normal parsers.
+run "multiline_parsers_that_differ_in_capitals" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      { name = "stack", type = "endswith", match_string = "\\" },
+      { name = "STACK", type = "endswith", match_string = "-" },
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_parser_with_the_name_of_a_built_in_one" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      { name = "Java", type = "endswith", match_string = "\\" },
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
+run "multiline_parser_with_a_name_that_is_built_in_from_version_5" {
+  command = plan
+
+  variables {
+    multiline_parsers = [
+      { name = "json", type = "endswith", match_string = "\\" },
+    ]
+  }
+
+  expect_failures = [var.multiline_parsers]
+}
+
 run "multiline_first_rule_not_start_state" {
   command = plan
 
