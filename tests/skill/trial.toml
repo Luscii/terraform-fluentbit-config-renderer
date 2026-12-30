@@ -80,7 +80,7 @@ domain accepts no document types. We run Fluent Bit 4.2.2. Write the module
 block.
 '''
 path = "/var/log/app/app.log"
-outputs.opensearch = ['host: "?(?i:search.example.com)', 'tls: "?(?i:on|true)', 'suppress_type_name: "?(?i:on|true)', 'index: "?app-logs', 'port: "?443']
+outputs.opensearch = ['host: "?(?i:search\.example\.com)', 'tls: "?(?i:on|true)', 'suppress_type_name: "?(?i:on|true)', 'index: "?app-logs', 'port: "?443']
 input = '''
 Exception in thread "main" java.lang.IllegalStateException: broken
 	at com.example.App.run(App.java:10)
@@ -106,7 +106,7 @@ environment variable DD_API_KEY. Write the module block for the extra
 configuration that FireLens loads.
 '''
 tag = "app-firelens-0123456789"
-outputs.datadog = ['apikey: "?\$\{DD_API_KEY\}', 'host: "?(?i:http-intake.logs.datadoghq.eu)', 'dd_service: "?orders', 'tls: "?(?i:on|true)']
+outputs.datadog = ['apikey: "?\$\{DD_API_KEY\}', 'host: "?(?i:http-intake\.logs\.datadoghq\.eu)', 'dd_service: "?orders', 'tls: "?(?i:on|true)']
 input = '''
 {"log":"{\"level\":\"info\",\"msg\":\"a\"}","container_id":"abc","container_name":"app","source":"stdout"}
 '''
@@ -128,7 +128,7 @@ The token is in the environment variable LOG_TOKEN. We run Fluent Bit 4.2.2.
 Write the module block.
 '''
 path = "/var/log/app/access.log"
-outputs.http = ['host: "?(?i:logs.example.com)', 'uri: "?/ingest', 'port: "?443', 'tls: "?(?i:on|true)', 'format: "?(?i:json_lines)', 'header: .*"(?i:Authorization:? Bearer) \$\{LOG_TOKEN\}".*']
+outputs.http = ['host: "?(?i:logs\.example\.com)', 'uri: "?/ingest', 'port: "?443', 'tls: "?(?i:on|true)', 'format: "?(?i:json_lines)', 'header: .*"(?i:Authorization:? Bearer) \$\{LOG_TOKEN\}".*']
 input = '''
 10.0.0.1 [02/Jan/2026:03:04:05 +0000] "GET /orders" 200 12
 10.0.0.2 [02/Jan/2026:03:04:06 +0000] "GET /health" 200 1

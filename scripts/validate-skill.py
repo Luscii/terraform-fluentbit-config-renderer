@@ -63,14 +63,17 @@ IMAGES = os.environ.get("FLUENT_BIT_IMAGES", "").split() or re.search(
     r"FLUENT_BIT_IMAGES:-([^}]+)\}", (ROOT / "scripts/test-runtime.sh").read_text()
 )[1].split()
 
-# Containers have no network, so these errors say nothing about the example.
+# Containers have no network, no credentials and no log files, so these messages
+# say nothing about the example. They name the part of Fluent Bit that reports
+# them: words alone also fit "parser 'metadata' is not registered".
 EXPECTED_ERRORS = re.compile(
-    r"getaddrinfo|could not connect|connection (refused|failed|error|initialization error)|no upstream|"
-    r"broken connection|connection #|Network is unreachable|net_connect|"
-    r"credential|IMDS|metadata|"
-    r"Failed to (send|create|upload|flush)|PutRecordBatch|PutLogEvents|"
-    r"Could not (find|get|initiate)|chunk .* (retry|cannot be retried)|"
-    r"(read error, check permissions|error scanning path): /var/log/",  # a directory that our container lacks
+    r"\] \[(aws_client|aws_credentials|http_client|imds|io|net|upstream)\] |"
+    r"\] \[engine\] (failed to flush chunk|chunk .* (cannot be|is not) retried)|"
+    r"\] \[input:[^]]+\] (read error, check permissions|error scanning path): /var/log/|"
+    r"\] \[output:[^]]+\] .*("
+    r"no upstream|could not connect|connection (refused|failed|error|initialization error)|broken connection|"
+    r"getaddrinfo|Network is unreachable|Failed to (send|create|upload|flush)|PutRecordBatch|PutLogEvents|"
+    r"Could not (get|initiate))",
     re.I,
 )
 
@@ -485,8 +488,8 @@ def start(image, folder, config, seconds=4, enough=lambda log: False, writable=N
 
     def log():
         text = re.sub(r"\x1b\[[0-9;]*m", "", output.decode(errors="replace"))
-        # The answer to our own `docker stop`.
-        return re.sub(r".*\[engine\] service will shutdown.*\n?", "", text)
+        # The answer to our own `docker stop`, and a sign that many containers run at once.
+        return re.sub(r".*\[engine\] (service will shutdown|engine channel capacity is low).*\n?", "", text)
 
     until = time.monotonic() + STARTUP_SECONDS
     while "stream processor started" not in log() and process.poll() is None and time.monotonic() < until:
@@ -510,7 +513,7 @@ def errors(log):
     return [
         line
         for line in log.partition("[engine] caught signal")[0].splitlines()
-        if re.search(r"\[ ?(error|warn)\]", line) and ("[config]" in line or not EXPECTED_ERRORS.search(line))
+        if re.search(r"\[ ?(error|warn)\]", line) and not EXPECTED_ERRORS.search(line)
     ]
 
 
@@ -720,7 +723,7 @@ def compare(text, expected):
 def has(config, pattern, indent):
     """Is there a line `key: value` like this? Capitals only count in the value."""
     key, _, value = pattern.partition(": ")
-    return re.search(rf"^{indent}(?i:{key}): {value}[\"']?$", config, re.M)
+    return re.search(rf"^{indent}(?i:{re.escape(key)}): {value}[\"']?$", config, re.M)
 
 
 def for_test(config, task):

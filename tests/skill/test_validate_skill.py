@@ -43,6 +43,7 @@ SLOW_DOCKER = """#!/usr/bin/env bash
 cd "$(dirname "$0")"
 download() { sleep 4; touch created; }
 fluent_bit() {
+  echo "[ warn] [engine] engine channel capacity is low, limiting flush requests in flight to 512"
   echo "stream processor started"
   for _ in $(seq 50); do [ ! -e stopped ] || exit 0; sleep 0.2; done
   echo "nobody stopped it"
@@ -233,11 +234,22 @@ class CheckerTest(unittest.TestCase):
         self.write("references/a.md", '```hcl\noutputs_ = [{ name = "null", retry_limit = "$${LIMIT}" }]\n```\n')
         self.expect(check.check_examples, *["invalid retry_limit"] * 4)
 
-    def test_warnings_that_look_like_expected_errors(self):
-        unknown = "[2026/01/02 03:04:05] [ warn] [config] unknown service property 'storage.metadata', it has been ignored"
-        network = "[2026/01/02 03:04:05] [ warn] [imds] unable to evaluate IMDS version"
-        folder = "[2026/01/02 03:04:05] [ warn] [input:tail:tail.0] error scanning path: /var/log/app/*.log"
-        self.assertEqual(check.errors("\n".join([unknown, network, folder])), [unknown])
+    def test_messages_that_look_like_expected_errors(self):
+        mistakes = [
+            "[2026/01/02 03:04:05] [ warn] [config] unknown service property 'storage.metadata', it has been ignored",
+            "[2026/01/02 03:04:05] [error] [input:tail:tail.0] parser 'metadata' is not registered",
+            "[2026/01/02 03:04:05] [error] [filter:parser:parser.0] requested parser 'credentials' not found",
+            "[2026/01/02 03:04:05] [error] [output:loki:loki.0] invalid structured metadata map key, the name must start with '$'",
+        ]
+        expected = [
+            "[2026/01/02 03:04:05] [ warn] [imds] unable to evaluate IMDS version",
+            "[2026/01/02 03:04:05] [ warn] [net] getaddrinfo(host='collector.internal', err=11): Could not contact DNS servers",
+            "[2026/01/02 03:04:05] [error] [output:forward:forward.0] no upstream connections available",
+            "[2026/01/02 03:04:05] [ warn] [engine] failed to flush chunk '1-1.1.flb', retry in 9 seconds: task_id=0, input=dummy.0 > output=forward.0",
+            "[2026/01/02 03:04:05] [ warn] [input:tail:tail.0] error scanning path: /var/log/app/*.log",
+            "[2026/01/02 03:04:05] [error] [input:tail:tail.0] read error, check permissions: /var/log/app/*.log",
+        ]
+        self.assertEqual(check.errors("\n".join(mistakes + expected)), mistakes)
 
     def test_example_that_terraform_refuses(self):
         self.write("references/a.md", '```hcl\nfilters = [{ name = "grep", log_level = "loud" }]\n```\n')
@@ -370,6 +382,19 @@ class CheckerTest(unittest.TestCase):
             lambda: check.grade(answers),
             "task 1: the cloudwatch_logs output has nothing like", "task 2: the s3 output has nothing like",
             "task 3: opensearch got []", "task 4: the datadog output has nothing like",
+        )  # fmt: skip
+
+    def test_trial_with_almost_the_same_host(self):
+        answers = check.SKILL / "answers"
+        answers.mkdir()
+        hosts = {"3": "search.example.com", "4": "http-intake.logs.datadoghq.eu", "5": "logs.example.com"}
+        for path in (ROOT / "tests/skill/answers").iterdir():
+            host = hosts.get(path.stem, "")
+            self.assertIn(host, path.read_text())
+            (answers / path.name).write_text(path.read_text().replace(host, host.replace(".", "-", 1)) if host else path.read_text())
+        self.expect(
+            lambda: check.grade(answers),
+            "task 3: the opensearch output has nothing like", "task 4: the datadog output has nothing like", "task 5: the http output has nothing like",
         )  # fmt: skip
 
     def test_trial_with_one_wrong_destination(self):
