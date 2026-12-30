@@ -60,12 +60,12 @@ categories:
       - chore
     collapse-after: 5
 
+# Only labels that someone sets on purpose. An excluded pull request also
+# doesn't count for the version, so a label that labeler.yml sets from the
+# changed files would hide a feature that happens to touch such a file.
 exclude-labels:
   - skip-changelog
   - internal
-  - "build definition"
-  - "AI: instructions"
-  - "AI: agents"
 
 replacers:
   - search: '/^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(!)?:\s*/i'
