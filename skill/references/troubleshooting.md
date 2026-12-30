@@ -176,6 +176,8 @@ On ECS, also look at the reason why the task stopped. If the log is empty, the i
 |---|---|---|
 | `failed to flush chunk … retry in 6 seconds` | Sending failed; it tries again | No |
 | `chunk … cannot be retried` | The last try failed | **Yes** |
+| `chunk will not be retried` or `Not retrying` | The destination refused it, for example because of the token. See [retries](delivery.md#retries) | **Yes** |
+| `[filter:lua…] error code 2` | An error in the [Lua code](filters.md#lua) | In 5.x that record. In 4.2.2 the block goes on **unfiltered** |
 | `paused (mem buf overlimit)` | Too much is waiting | Not yet, for `tail` |
 | `requires a larger buffer size, lines are too long. Skipping file` | It no longer reads this file | **Yes** |
 | `have long lines. Skipping long lines` | It skips those lines | Only those |

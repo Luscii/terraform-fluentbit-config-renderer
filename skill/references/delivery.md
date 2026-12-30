@@ -64,8 +64,18 @@ restart sends them again.
 - **The default is 1.** An outage of half a minute then already costs records. The log says `cannot be retried`.
 - **The value for "keep trying" is `no_limits`.** The module refuses values that Fluent Bit doesn't know, such as `0` or `never`.
 - **The module can't check a variable.** If `$${RETRY_LIMIT}` is empty or wrong, Fluent Bit logs at most a warning and uses the default of 1.
-- With `no_limits`, the queue grows for as long as the destination refuses. Limit it with
+- With `no_limits`, the queue grows for as long as sending fails. Limit it with
   `storage.total_limit_size`, or one bad block can stay forever.
+- **Some outputs don't try again when the destination refuses a block, whatever `retry_limit` says.** Then an expired token
+  loses every record. The log says `will not be retried`, `Not retrying` or only the status. Keep those blocks with
+  [`storage.keep.rejected`](#rejected-records).
+
+| Output | Drops the block at once on |
+|---|---|
+| `http`, `splunk` | 4xx, such as 401 and 403, but not 408 and 429 |
+| `opentelemetry` | The same, and 500 |
+| `loki` | 400 |
+| `datadog`, `es`, `opensearch` | Nothing: they try again, also on 401 and 403 |
 
 The wait before each try is random: at least `scheduler.base` (5 seconds), and at most twice that, then four times, eight
 times and so on, up to `scheduler.cap` (2000 seconds) (docs). Calculated from that, on average:

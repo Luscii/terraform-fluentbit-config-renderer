@@ -299,7 +299,7 @@ filters = [
 | `call` | none | Name of the function. Required. |
 | `code` | none | The code itself. |
 | `script` | none | Or a file with the code, which has to be in the container. |
-| `protected_mode` | `true` | An error in the code doesn't stop Fluent Bit. |
+| `protected_mode` | `true` | An error in the code doesn't stop Fluent Bit. See below for what happens to the records. |
 | `time_as_table` | `false` | Gives the time as `sec` and `nsec`, without rounding. |
 
 The function returns three values: a code, the time and the record. The code is `-1` to drop the record, `0` to change
@@ -308,6 +308,10 @@ nothing, `1` for a new time and record, `2` for a new record with the same time.
 - **`code` has to be on one line in a filter**, because classic format has no line breaks. In a
   [processor](processors-and-routes.md) it can have more, as a heredoc.
 - **With code `0`, your changes are thrown away.** Return `2`.
+- **An error on one record lets the whole block through unchanged in 4.2.2**, so also the records that were already
+  cleaned. 5.x drops only that record. If the function removes personal data, call the code that does it with `pcall`, and
+  return a record without the original text when that fails:
+  `local ok, new = pcall(clean, r) if ok then return 2, time, new end return 2, time, { error = 'clean failed' }`.
 - It is slower than the other filters. Don't use it for what `modify` or `grep` can do.
 
 ## `throttle`

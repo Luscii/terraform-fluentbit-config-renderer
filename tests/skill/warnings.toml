@@ -345,6 +345,43 @@ input = "ERROR a\nINFO b\n"
 records = [{ log = "INFO b" }]
 log = ""
 
+[[case]]
+id = "lua-error-lets-the-block-through"
+file = "filters.md"
+mentions = ["lets the whole block through unchanged in 4.2.2", "pcall"]
+json = true
+config = '''
+filters = [{ name = "lua", extra_properties = [
+  { key = "call", value = "clean" },
+  { key = "code", value = "function clean(tag, time, r) if r['bad'] then error('bug') end r['name'] = nil return 2, time, r end" },
+] }]
+'''
+input = """
+{"n": 1, "name": "Jan"}
+{"n": 2, "name": "Piet", "bad": true}
+"""
+log = "error code 2"
+old = { records = [{ n = 1, name = "Jan" }, { n = 2, name = "Piet", bad = true }] }
+new = { records = [{ n = 1 }] }
+
+[[case]]
+id = "lua-error-with-pcall"
+file = "filters.md"
+mentions = ["local ok, new = pcall(clean, r)"]
+json = true
+config = '''
+filters = [{ name = "lua", extra_properties = [
+  { key = "call", value = "safe" },
+  { key = "code", value = "local function clean(r) if r['bad'] then error('bug') end r['name'] = nil return r end function safe(tag, time, r) local ok, new = pcall(clean, r) if ok then return 2, time, new end return 2, time, { error = 'clean failed' } end" },
+] }]
+'''
+input = """
+{"n": 1, "name": "Jan"}
+{"n": 2, "name": "Piet", "bad": true}
+"""
+records = [{ n = 1 }, { error = "clean failed" }]
+log = ""
+
 # --- processors-and-routes.md -------------------------------------------------
 
 [[case]]
@@ -692,6 +729,19 @@ outputs_ = [{ name = "http", extra_properties = [{ key = "host", value = "127.0.
 input = "a\n"
 seconds = 8
 log = "cannot be retried|retries exhausted|max retries"
+
+[[case]]
+id = "refused-block-is-not-retried"
+file = "delivery.md"
+mentions = ["whatever `retry_limit` says", "will not be retried", "storage.keep.rejected"]
+# Fluent Bit's own server refuses a request of this size.
+config = '''
+service  = { flush = "1", grace = 1, http_server = "on", extra_properties = [{ key = "scheduler.base", value = "1" }, { key = "scheduler.cap", value = "1" }] }
+outputs_ = [{ name = "http", retry_limit = "no_limits", extra_properties = [{ key = "host", value = "127.0.0.1" }, { key = "port", value = "2020" }, { key = "uri", value = "/none" }] }]
+'''
+input = "a line of forty characters, more or less\n"
+repeat = 5000
+log = "HTTP status=4[\\s\\S]*chunk will not be retried"
 
 [[case]]
 id = "rejected-blocks-above-the-limit"
