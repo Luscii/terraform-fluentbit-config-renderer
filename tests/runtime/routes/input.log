@@ -1,0 +1,7 @@
+{"level":"error","ms":10}
+{"level":"info","ms":700}
+{"level":"fatal","ms":9000}
+{"level":"info","ms":10}
+{"level":"info","kubernetes":{"namespace_name":"payments"}}
+{"level":"info","msg":"<pay>42 & more"}
+{"level":"info","msg":"<pay> & more"}

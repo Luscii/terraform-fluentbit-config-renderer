@@ -1,0 +1,8 @@
+{"level":"error","ms":10,"output":"alerts"}
+{"level":"fatal","ms":9000,"output":"alerts"}
+{"level":"info","ms":10,"output":"archive"}
+{"level":"info","msg":"<pay> & more","output":"archive"}
+{"level":"info","kubernetes":{"namespace_name":"payments"},"output":"payments"}
+{"level":"info","msg":"<pay>42 & more","output":"payments"}
+{"level":"info","ms":700,"output":"slow"}
+{"level":"fatal","ms":9000,"output":"slow"}

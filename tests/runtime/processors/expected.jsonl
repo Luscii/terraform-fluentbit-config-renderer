@@ -1,0 +1,4 @@
+{"message":"hello","team":"platform","stage":"prd"}
+{"log":"plain text","team":"platform","stage":"prd"}
+{"message":"hello","team":"platform","stage":"prd","output":"second"}
+{"log":"plain text","team":"platform","stage":"prd","output":"second"}

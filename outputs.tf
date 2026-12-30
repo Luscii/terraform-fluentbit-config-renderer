@@ -1,6 +1,6 @@
 output "classic_config" {
-  value       = local.classic_config
-  description = "Rendered Fluent Bit main configuration in classic INI-style format (SERVICE, INPUT, FILTER, OUTPUT sections)."
+  value       = local.uses_yaml_only_features ? null : local.classic_config
+  description = "Rendered Fluent Bit main configuration in classic INI-style format (SERVICE, INPUT, FILTER, OUTPUT sections). Null when inputs or outputs_ use processors or routes, which classic format does not have."
 
   # Classic format has no way to continue a value on the next line, so a line
   # break would end the value and turn the rest into configuration.
@@ -16,11 +16,45 @@ output "classic_config" {
 }
 
 output "classic_parsers_config" {
-  value       = local.classic_parsers_config
-  description = "Rendered Fluent Bit parsers configuration in classic INI-style format (PARSER, MULTILINE_PARSER sections). Save it as a separate file and load it with service.parsers_file or the -R flag; the AWS init image adds -R by itself. Without that, Fluent Bit does not know these parsers."
+  value       = local.uses_yaml_only_features ? null : local.classic_parsers_config
+  description = "Rendered Fluent Bit parsers configuration in classic INI-style format (PARSER, MULTILINE_PARSER sections). Save it as a separate file and load it with service.parsers_file or the -R flag; the AWS init image adds -R by itself. Without that, Fluent Bit does not know these parsers. Null when inputs or outputs_ use processors or routes, which classic format does not have."
 }
 
 output "yaml_config" {
   value       = local.yaml_config
-  description = "Rendered Fluent Bit configuration in YAML format (all sections in one file)."
+  description = "Rendered Fluent Bit configuration in YAML format (all sections in one file), including processors and routes."
+
+  # These look at two variables. A validation can only do that from Terraform
+  # 1.9 on.
+  precondition {
+    condition = alltrue([
+      for alias in flatten(flatten(var.inputs[*].routes)[*].outputs) :
+      length([for o in var.outputs_ : o if o.alias == alias]) == 1
+    ])
+    error_message = "Exactly one output must have the alias that a route names. This is not so for: ${join(", ", distinct([
+      for alias in flatten(flatten(var.inputs[*].routes)[*].outputs) :
+      alias if length([for o in var.outputs_ : o if o.alias == alias]) != 1
+    ]))}."
+  }
+
+  precondition {
+    condition = !anytrue(flatten([
+      for alias in flatten(flatten(var.inputs[*].routes)[*].outputs) : [
+        for o in var.outputs_ : lower(o.name) == alias && o.alias != alias
+      ]
+    ]))
+    error_message = "A route names an alias that is also the plugin name of another output, and Fluent Bit may send the records there. Give the output an alias that is not a plugin name."
+  }
+
+  precondition {
+    condition = !alltrue([for i in var.inputs : length(i.routes) > 0]) || length(var.inputs) == 0 || alltrue([
+      for o in var.outputs_ : contains(flatten(flatten(var.inputs[*].routes)[*].outputs), o.alias == null ? "" : o.alias)
+    ])
+    error_message = "Every input has routes, so an output that no route names never gets a record. Add its alias to a route, or remove the output."
+  }
+
+  precondition {
+    condition     = !(length(var.inputs) == 1 && length(var.outputs_) == 1 && length(flatten(var.inputs[*].routes)) > 0)
+    error_message = "Fluent Bit 4.2 ignores routes when there is one input and one output, and sends every record to that output. Add an output with the plugin \"null\" and send the default route there."
+  }
 }
