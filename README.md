@@ -97,6 +97,8 @@ multiline_parsers = [
 
 Write the pattern between slashes, as Fluent Bit should see it. The module adds the quotes that classic format needs. Refer to the parser from an input with the key `multiline.parser`.
 
+When each line is wrapped in JSON, as Docker does in its log files, also set `parser` to a parser with format `json`, and `key_content` to the field with the text. Without both, no lines are joined, and Fluent Bit gives no error. See [this test case](tests/runtime/multiline-json/case.tfvars).
+
 ### Processors and routes (YAML only)
 
 A **processor** changes the records of one input or output, without tag matching. A **route** sends a record to an output based on its content:
@@ -157,6 +159,7 @@ See [examples/routing](./examples/routing/).
 - an unknown `log_level`, parser `format` or multiline `type`
 - a `regex` parser without a `regex`
 - multiline rules that don't begin with `start_state`, or that point to a state that doesn't exist
+- a multiline rule with an empty state in its list, or with a `regex` that isn't between slashes
 - an `extra_properties` entry with an invalid key, an empty value, or a key that has its own attribute
 - a line break in a value, except in a processor, and an empty value in any attribute, also in the name of a processor or route
 - two parsers with the same name, and a `time_offset` that isn't like `+0200`

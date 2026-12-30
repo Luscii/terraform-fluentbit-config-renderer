@@ -190,7 +190,9 @@ asserting each section renders correctly and independently.
   Constitution Principle V. Each section variable MUST use typed
   objects with named attributes for common Fluent Bit engine
   properties. Enum-like fields (log_level, parser format,
-  multiline parser type) MUST have validation blocks. An
+  multiline parser type) MUST have validation blocks. So MUST the
+  states and the regex of a multiline rule, because Fluent Bit joins
+  every line or none, without an error, when those are wrong. An
   `extra_properties` list of key-value objects MUST be available on every
   section variable for plugin-specific settings not covered by
   typed attributes.

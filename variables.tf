@@ -759,6 +759,21 @@ variable "multiline_parsers" {
   }
 
   validation {
+    condition = alltrue([
+      for r in flatten(var.multiline_parsers[*].rules) :
+      r.state == "start_state" || alltrue([
+        for name in split(",", r.state) : !contains(["", "start_state"], trimspace(name))
+      ])
+    ])
+    error_message = "A list of states in a multiline rule can't have an empty state, which stops Fluent Bit, or \"start_state\", which makes it never join lines."
+  }
+
+  validation {
+    condition     = alltrue([for r in flatten(var.multiline_parsers[*].rules) : can(regex("(?s)^/.+/[imx]*$", r.regex))])
+    error_message = "The regex of a multiline rule must be a pattern between slashes, such as \"/^\\\\s+at /\", with only the options i, m and x after it. Otherwise Fluent Bit can join every line, or none, without an error."
+  }
+
+  validation {
     condition = alltrue(flatten([
       for s in var.multiline_parsers : [
         for p in s.extra_properties :
