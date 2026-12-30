@@ -1,5 +1,6 @@
 # One input has routes, the other keeps using tags. Its records go to every
-# output whose match fits, so alerts only matches the routed tag.
+# output whose match fits, so alerts only matches the routed tag. The input with
+# routes comes last: without its alias, 4.2.2 gives the routes to the first tail.
 
 service = {
   flush = "1"
@@ -8,7 +9,26 @@ service = {
 inputs = [
   {
     name = "tail"
-    tag  = "app"
+    tag  = "system"
+    extra_properties = [
+      { key = "Path", value = "/case/input.log" },
+      { key = "Read_from_Head", value = "On" },
+    ]
+    processors = [
+      {
+        name = "parser"
+        extra_properties = [
+          { key = "key_name", value = "log" },
+          { key = "parser", value = "json" },
+        ]
+      },
+      { name = "modify", extra_properties = [{ key = "Add", value = "source system" }] },
+    ]
+  },
+  {
+    name  = "tail"
+    alias = "app"
+    tag   = "app"
     extra_properties = [
       { key = "Path", value = "/case/input.log" },
       { key = "Read_from_Head", value = "On" },
@@ -29,24 +49,6 @@ inputs = [
         outputs   = ["alerts"]
       },
       { name = "other", default = true, outputs = ["archive"] },
-    ]
-  },
-  {
-    name = "tail"
-    tag  = "system"
-    extra_properties = [
-      { key = "Path", value = "/case/input.log" },
-      { key = "Read_from_Head", value = "On" },
-    ]
-    processors = [
-      {
-        name = "parser"
-        extra_properties = [
-          { key = "key_name", value = "log" },
-          { key = "parser", value = "json" },
-        ]
-      },
-      { name = "modify", extra_properties = [{ key = "Add", value = "source system" }] },
     ]
   },
 ]

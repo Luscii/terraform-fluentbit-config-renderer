@@ -62,3 +62,10 @@ Found while testing the warnings of spec 003.
 
 - [x] T027 `tests/processors.tftest.hcl` and the case `conditional-processor-numbers` cover `gt`, `gte`, `lt` and `lte`, and failed before T028
 - [x] T028 Render these numbers with a decimal point and without quotes (FR-011)
+
+## Phase 8: Routes on the wrong input
+
+Found in the review of the pull request.
+
+- [x] T029 `tests/routes.tftest.hcl` rejects an input with routes that 4.2.2 can confuse with another one, and the case `routes-and-tags` has the input with routes last; both failed before T030
+- [x] T030 Add the check for FR-006 to `inputs`, and describe the alias in the README

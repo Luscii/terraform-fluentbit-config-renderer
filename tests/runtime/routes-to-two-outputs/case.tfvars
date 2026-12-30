@@ -8,8 +8,9 @@ service = {
 
 inputs = [
   {
-    name = "tail"
-    tag  = "app"
+    name  = "tail"
+    alias = "app"
+    tag   = "app"
     extra_properties = [
       { key = "Path", value = "/case/input.log" },
       { key = "Read_from_Head", value = "On" },
@@ -34,8 +35,9 @@ inputs = [
     ]
   },
   {
-    name = "tail"
-    tag  = "system"
+    name  = "tail"
+    alias = "system"
+    tag   = "system"
     extra_properties = [
       { key = "Path", value = "/case/input.log" },
       { key = "Read_from_Head", value = "On" },

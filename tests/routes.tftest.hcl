@@ -119,14 +119,15 @@ run "routes_next_to_an_input_without_routes" {
 
   variables {
     inputs = [
-      { name = "dummy", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
-      { name = "dummy", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
       { name = "dummy", tag = "unrouted" },
+      { name = "dummy", alias = "app", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+      { name = "dummy", alias = "web", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+      { name = "tail", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
     ]
   }
 
   assert {
-    condition     = length(regexall("routes:", output.yaml_config)) == 2
+    condition     = length(regexall("routes:", output.yaml_config)) == 3
     error_message = "Got:\n${output.yaml_config}"
   }
 }
@@ -240,6 +241,42 @@ run "output_in_two_routes" {
           { name = "other", default = true, outputs = ["archive"] },
         ]
       }
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# Fluent Bit 4.2 would give the routes to the first input with this plugin.
+run "input_with_routes_is_not_the_only_one_with_its_plugin" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "dummy", tag = "unrouted" },
+      { name = "dummy", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# ... or to the first input with this alias.
+run "input_with_routes_shares_its_alias" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "tail", alias = "app" },
+      { name = "dummy", alias = "app", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+    ]
+  }
+  expect_failures = [var.inputs]
+}
+
+# ... or to none, and then the records are lost.
+run "input_with_routes_has_capitals_in_its_plugin_name" {
+  command = plan
+  variables {
+    inputs = [
+      { name = "Dummy", routes = [{ name = "other", default = true, outputs = ["alerts"] }] },
+      { name = "tail" },
     ]
   }
   expect_failures = [var.inputs]
