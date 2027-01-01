@@ -47,7 +47,7 @@ jobs:
       id-token: write # to log in to the registry
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
