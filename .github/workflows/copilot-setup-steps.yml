@@ -26,7 +26,7 @@ jobs:
         uses: hashicorp/setup-terraform@v4
       # Terraform docs
       - name: Setup Terraform docs
-        uses: jaxxstorm/action-install-gh-release@v3.0.0
+        uses: jaxxstorm/action-install-gh-release@v4.0.0
         with:
           repo: terraform-docs/terraform-docs
           tag: v0.25.1 # .terraform-docs.yml holds a range, not one version
